@@ -2,12 +2,17 @@
 
 Jeu de guerre napoléonien en 3D, commandé à la voix en français. Vous êtes Napoléon, face aux Autrichiens.
 
-## Installer (Windows 64 bits)
+## Jouer dans le navigateur
+
+Ouvrez <https://klem38fr.github.io/Napovoc/> dans Chrome ou Edge sur ordinateur, et autorisez le micro.
+Ici, c'est le navigateur qui reconnaît la voix : selon le navigateur, le son peut être envoyé au service de son éditeur ([MDN](https://developer.mozilla.org/docs/Web/API/SpeechRecognition)).
+
+## Installer l'application (Windows 64 bits)
 
 Téléchargez `Napovoc-Installation-….exe` dans les [publications du dépôt](../../releases/latest), puis double-cliquez dessus.
 L'application n'est pas signée : si Windows SmartScreen s'affiche, choisissez « Informations complémentaires » puis « Exécuter quand même ».
 
-La reconnaissance vocale fonctionne sans Internet : le son du micro est traité sur l'ordinateur et n'en sort pas.
+Dans l'application, la reconnaissance vocale fonctionne sans Internet : le son du micro est traité sur l'ordinateur et n'en sort pas.
 
 ## Jouer
 
