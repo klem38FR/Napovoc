@@ -82,4 +82,4 @@ dialog h2{font-size:34px;margin-bottom:14px}dialog .fort{color:#fff;margin-top:1
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-height:520px){#transcription{display:none}}
 #installer{align-self:start;border:2px solid var(--or);color:var(--or);font-weight:600;padding:10px 18px;min-height:44px}#installer:hover{background:var(--vert2)}
-#horsligne>div{flex:1 1 260px}#letat{font-weight:400;font-size:14.5px}#linstalle{background:var(--vert);color:#fff;padding:10px 16px;min-height:44px}#linstalle:hover{background:var(--vert2)}#linstalle:disabled{opacity:.6}
+#horsligne>div{flex:1 1 260px}#letat{font-weight:400;font-size:14.5px}#linstalle{background:var(--vert);color:#fff;padding:10px 16px;min-height:44px}#linstalle:hover{background:var(--vert2)}#linstalle:disabled{opacity:.6}#voirmicros{background:var(--vert);color:#fff;padding:10px 16px;min-height:44px;margin:0 0 6px}#voirmicros[hidden]{display:none}#pecoute{font-size:14.5px;font-weight:600}#pecoute:empty{display:none}#choixmicro{min-width:0;max-width:100%;text-overflow:ellipsis}

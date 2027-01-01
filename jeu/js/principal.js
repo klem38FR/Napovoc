@@ -193,17 +193,19 @@ function parametres() {
 }
 $('parametres').onclose = () => { if (voix.voulu && !(avantParam.ecoute && enjeu)) voix.arrete(); if (enjeu) metPause(avantParam.pause); };
 async function listeMicros() {
-  const l = await voix.micros(), c = $('choixmicro'), nomme = l.filter(m => m.nom), o = (v, t) => { const q = el('option', '', t); q.value = v; return q; };
-  c.replaceChildren(o('', 'Micro par défaut du système'), ...nomme.map(m => o(m.id, m.nom)));
-  if (voix.micro && !nomme.some(m => m.id === voix.micro)) c.append(o(voix.micro, nomme.length ? 'Micro choisi, débranché' : 'Micro choisi précédemment')); c.value = voix.micro;
-  return nomme.length;
+  const { liste, systeme, appels } = await voix.micros(), c = $('choixmicro'), o = (v, t) => { const q = el('option', '', t); q.value = v; return q; };
+  const g = el('optgroup'); g.label = 'Micros branchés'; g.append(...liste.map(m => o(m.id, m.nom)));
+  c.replaceChildren(o('', 'Micro par défaut du système' + (systeme ? ' : ' + systeme.nom : '')), ...(appels ? [o('communications', 'Micro par défaut pour les appels : ' + appels.nom)] : []), ...(liste.length ? [g] : []));
+  if (voix.micro && !c.querySelector(`option[value="${CSS.escape(voix.micro)}"]`)) c.append(o(voix.micro, liste.length ? 'Micro choisi, débranché' : 'Micro choisi précédemment')); c.value = voix.micro;
+  $('voirmicros').hidden = !!liste.length || !navigator.mediaDevices; $('pecoute').textContent = voix.actif && voix.nomEcoute ? 'Micro écouté : ' + voix.nomEcoute : '';
+  return liste.length;
 }
 async function suitParametres(e, d) {
   if (!$('parametres').open) return;
   silence = 0; const t = $('testmicro'); t.textContent = e === 'ecoute' ? 'Arrêter le test' : 'Tester le micro'; t.hidden = !voix.possible;
   if (e === 'refus') $('ptexte').textContent = 'Accès au micro refusé'; else if (e === 'erreur') $('ptexte').textContent = 'Écoute impossible' + (d ? ' : ' + d : ''); else if (e === 'ecoute') $('ptexte').textContent = voix.perdu ? 'Micro choisi introuvable, j’écoute le micro par défaut. Parlez.' : 'Parlez : le texte entendu s’affiche ici.'; else if (e === 'pret') $('ptexte').textContent = '';
   horsLigne(); const n = await listeMicros();
-  $('pnote').textContent = !voix.possible ? 'Ce navigateur ne sait pas reconnaître la voix. Ouvrez le jeu dans Chrome ou Edge.' : voix.suitMicro === false && voix.micro ? 'Attention : ce navigateur reconnaît la voix avec le micro par défaut du système, pas avec celui choisi ici. Mettez Chrome ou Edge à jour, ou changez le micro par défaut de Windows.' : !n ? 'Lancez le test et autorisez le micro pour voir la liste des appareils.' : '';
+  $('pnote').textContent = !voix.possible ? 'Ce navigateur ne sait pas reconnaître la voix. Ouvrez le jeu dans Chrome ou Edge.' : voix.suitMicro === false ? 'Attention : ce navigateur reconnaît la voix avec son propre micro par défaut, quel que soit le choix fait ici. Mettez Chrome ou Edge à jour, ou changez le micro dans les réglages du navigateur.' : !n ? 'Le navigateur ne donne la liste des micros qu’après votre autorisation.' : '';
 }
 async function horsLigne() {
   const e = await voix.verifie(); $('horsligne').hidden = !voix.possible; $('linstalle').hidden = e === 'pret' || e === 'absent'; $('linstalle').disabled = e === 'telechargement'; $('linstalle').textContent = e === 'telechargement' ? 'Téléchargement…' : 'Télécharger la voix';
@@ -213,7 +215,9 @@ $('linstalle').onclick = async () => { const p = voix.installe(); horsLigne(); c
 $('bparam').onclick = $('aparam').onclick = parametres;
 $('testmicro').onclick = () => { if (voix.voulu) voix.arrete(); else voix.demarre(); };
 $('choixmicro').onchange = e => { memo.ecrit('micro', e.target.value); voix.choisit(e.target.value); if (!voix.voulu) suitParametres('pret'); };
-navigator.mediaDevices?.addEventListener?.('devicechange', listeMicros);
+const revoitMicros = () => { voix.suit(); if ($('parametres').open) listeMicros(); };
+navigator.mediaDevices?.addEventListener?.('devicechange', revoitMicros); addEventListener('focus', revoitMicros);
+$('voirmicros').onclick = async () => { const ok = await voix.autorise(); await suitParametres(voix.actif ? 'ecoute' : 'pret'); if (!ok) $('pnote').textContent = 'Accès refusé ou aucun micro. Autorisez le micro avec l’icône à gauche de l’adresse du site, puis réessayez.'; };
 voix.micro = memo.lit('micro') ?? '';
 function montreTranscription(v) { $('transcription').hidden = !v; $('voirtexte').checked = v; }
 montreTranscription(memo.lit('transcription') !== 'non'); $('voirtexte').onchange = e => { montreTranscription(e.target.checked); memo.ecrit('transcription', e.target.checked ? 'oui' : 'non'); };

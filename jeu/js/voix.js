@@ -31,10 +31,32 @@ export class Voix {
   recoit(texte, variantes, final) { if (texte?.trim()) this.surTexte({ texte: texte.trim(), variantes, final }); }
   echoue(etat, detail) { this.voulu = this.actif = false; this.rec?.abort(); this.ferme(); this.surEtat(etat, detail); }
 
-  /** Micros branchés : [{id, nom}]. Les noms restent vides tant que l'accès n'a pas été accordé. */
+  /**
+   * Entrées proposées : { liste: [{id, nom}], systeme, appels }, sans noms tant que l'accès n'a pas été accordé.
+   * Chrome ajoute deux entrées virtuelles, « default » et « communications » (Windows), qui désignent les choix du système :
+   * on retrouve l'appareil réel derrière chacune.
+   */
   async micros() {
-    const l = (await navigator.mediaDevices?.enumerateDevices?.() ?? []).filter(d => d.kind === 'audioinput');
-    return l.filter(d => d.deviceId && !['default', 'communications'].includes(d.deviceId)).map(d => ({ id: d.deviceId, nom: d.label }));
+    const l = (await navigator.mediaDevices?.enumerateDevices?.() ?? []).filter(d => d.kind === 'audioinput' && d.deviceId && d.label);
+    const liste = l.filter(d => !['default', 'communications'].includes(d.deviceId)).map(d => ({ id: d.deviceId, nom: d.label, groupe: d.groupId }));
+    const reel = id => {
+      const v = l.find(d => d.deviceId === id); if (!v) return null;
+      let c = liste.filter(m => v.label.endsWith(m.nom)); const n = Math.max(0, ...c.map(m => m.nom.length)); c = c.filter(m => m.nom.length === n);   // « Par défaut - Micro (USB) »
+      if (c.length !== 1) { const g = (c.length ? c : liste).filter(m => m.groupe && m.groupe === v.groupId); if (g.length === 1) c = g; }
+      return c.length === 1 ? c[0] : { id, nom: v.label.replace(/^[^-]{3,20} - /, '') };
+    };
+    return { liste, systeme: reel('default'), appels: reel('communications') };
+  }
+  /** Identifiant réel du micro voulu : '' = celui du système, 'communications' = celui des appels, sinon l'appareil lui-même. */
+  async vise() { if (this.micro && this.micro !== 'communications') return this.micro; const m = await this.micros(); return (this.micro ? m.appels ?? m.systeme : m.systeme)?.id ?? ''; }
+  /** Nom du micro réellement ouvert. */
+  get nomEcoute() { return this.piste?.label ?? ''; }
+  /** Demande l'accès, seul moyen d'obtenir la liste et les noms. Renvoie vrai si accordé. */
+  async autorise() { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); return true; } catch { return false; } }
+  /** Le système a changé de micro par défaut, ou un appareil a été branché : l'écoute suit. */
+  async suit() {
+    if (!this.voulu || !this.piste || !this.visee) return; const id = await this.vise();
+    if (id && id !== this.visee && this.voulu && this.piste && (this.micro === '' || this.micro === 'communications' || (this.perdu && (await this.micros()).liste.some(m => m.id === id)))) this.choisit(this.micro);
   }
   /** Change de micro, tout de suite si l'écoute est en cours. */
   async choisit(id) { this.micro = id; if (!this.voulu) return; this.arrete(true); this.demarre(); }
@@ -44,9 +66,16 @@ export class Voix {
     if (!this.possible) { this.surEtat('absent'); return; }
     this.voulu = true; const tour = this.tour = (this.tour ?? 0) + 1, perime = () => tour !== this.tour || !this.voulu;
     const veut = id => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...(id ? { deviceId: { exact: id } } : {}) } });
-    let flux = null; this.perdu = false;
+    let flux = null; this.perdu = false; this.visee = '';
     try {
-      try { flux = await veut(this.micro); } catch (e) { if (!this.micro || e.name === 'NotAllowedError') throw e; flux = await veut(''); this.perdu = true; }   // micro choisi débranché
+      // Sans identifiant exact, Chrome ouvre le micro retenu dans ses propres réglages, qui n'est pas forcément celui du système.
+      let id = await this.vise();
+      try { flux = await veut(id); } catch (e) { if (!id || e.name === 'NotAllowedError') throw e; this.perdu = !!this.micro; id = (await this.micros()).systeme?.id ?? ''; flux = await veut(id).catch(() => veut('')); }   // micro choisi débranché
+      if (!id) {   // premier accès : la liste n'est lisible que maintenant
+        id = await this.vise();
+        if (id && id !== flux.getAudioTracks()[0].getSettings().deviceId) { const f = await veut(id).catch(() => null); if (f) { flux.getTracks().forEach(t => t.stop()); flux = f; } }
+      }
+      this.visee = id;
     } catch (e) {
       if (perime()) return;
       if (e.name === 'NotAllowedError') { this.echoue('refus'); return; }
@@ -59,7 +88,7 @@ export class Voix {
   }
   ouvre(flux) {
     this.ferme(); this.flux = flux; this.piste = flux.getAudioTracks()[0];
-    this.piste.onended = () => this.echoue('arret');
+    this.piste.onended = () => { if (this.voulu) this.choisit(this.micro); else this.echoue('arret'); };   // débranché : on se replie sur le micro du système
     const c = this.ctx = new AudioContext(), source = c.createMediaStreamSource(flux); c.resume();
     const a = this.analyse = c.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = .55; source.connect(a); this.onde = new Float32Array(a.fftSize); this.raies = new Uint8Array(a.frequencyBinCount);
   }
