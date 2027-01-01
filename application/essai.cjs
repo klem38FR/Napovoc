@@ -19,7 +19,7 @@ module.exports = async (fen, dossier) => {
       navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return d.stream; }; __jeu.rendu.regle(0); __jeu.nom = 'marchfeld'; window.__im = 0; (function f() { __im++; requestAnimationFrame(f); })(); document.getElementById('jouer').click(); })()`, true);
     await dort(3000); dit('micro : ' + await js("document.getElementById('entendu').textContent")); let ok = 0;
     // sans carte graphique, le dessin 3D par le processeur prend toute la machine : une fois la première image vérifiée, il est suspendu pendant l'écoute
-    dit(`affichage 3D : ${await js('__im')} images en 3 s, suspendu pendant les ordres`); await js("__jeu.rendu.image = () => {}");
+    dit(`affichage 3D : ${await js('__im')} images en 3 s, suspendu pendant les ordres`); await js("__jeu.rendu.image = () => {}; 0");
     for (const [f, verifie] of ORDRES) {
       await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = ''; const t = Date.now(), im = await js('__im');
       for (let i = 0; i < 120 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
