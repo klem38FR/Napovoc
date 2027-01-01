@@ -1,6 +1,16 @@
 """Le cheval de selle et son harnachement."""
 from atelier import *
-from homme import C, mixe
+from homme import C, mixe, melange
+
+
+def M_lisse(p, n=3):
+    """Arrondit une polyligne."""
+    r = []
+    for i in range(len(p) - 1):
+        a, b, c, d = (p[max(0, min(len(p) - 1, i + k))] for k in (-1, 0, 1, 2))
+        r += [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for t in (k / n for k in range(n))]
+    return r + [p[-1]]
+
 
 OS_CHEVAL = {
     'c_corps': ((0, .1, 1.2), (0, -.4, 1.2), 'racine'),
@@ -26,58 +36,96 @@ ROBES = {  # corps, extrémités, crins
 
 def cheval(M, u):
     rb, ext, crin = (hexa(h) for h in ROBES[u['robe']])
-    corps = [(-.80, 1.20, .07, .11), (-.74, 1.19, .145, .2), (-.62, 1.18, .195, .275), (-.45, 1.19, .225, .325), (-.25, 1.18, .25, .325), (0, 1.17, .268, .318),
-             (.22, 1.19, .268, .3), (.42, 1.23, .265, .285), (.6, 1.245, .24, .265), (.74, 1.245, .175, .21), (.83, 1.25, .08, .11)]
-    M.loft([(V(0, y, z), V(l, 0, 0), V(0, 0, h), 'c_corps') for y, z, l, h in corps], rb, n=16, p=2.1)
-    # encolure
-    enc = [((0, -.50, 1.24), .17, .27, .35, 0), ((0, -.64, 1.36), .135, .235, .7, .25), ((0, -.77, 1.52), .1, .185, .75, .7), ((0, -.87, 1.68), .08, .145, .8, 1), ((0, -.95, 1.8), .07, .115, .85, 1)]
-    an = []
-    for c, l, h, t, k in enc:
-        a = V(0, -math.sin(t), math.cos(t))      # axe de l'encolure
-        d = V(0, math.cos(t), math.sin(t))
-        an.append((c, V(l, 0, 0), V(0, .8, .6).normalized() * h, mixe('c_corps', 'c_cou', k)))
-    M.loft(an, rb, n=12)
-    # tête
-    ax = V(0, -.39, -.33).normalized(); nr = V(0, ax.z, -ax.y)
-    tt = [(-.06, .055, .07), (0, .078, .115), (.09, .084, .128), (.2, .068, .105), (.31, .052, .078), (.4, .05, .066), (.455, .047, .058), (.485, .03, .036)]
-    o = V(0, -.95, 1.845)
-    M.loft([(o + ax * k + nr * (.01 if k < .1 else 0), V(l, 0, 0), nr * h, 'c_tete', rb if k < .33 else ext) for k, l, h in tt], rb, n=10)
-    for x in (-1, 1):
-        M.loft([(V(.045 * x, -.92, 1.90), V(.024, 0, 0), V(0, .018, 0), 'c_tete'), (V(.053 * x, -.925, 1.965), V(.022, 0, 0), V(0, .012, 0), 'c_tete'), (V(.05 * x, -.94, 2.03), V(.004, 0, 0), V(0, .004, 0), 'c_tete')], rb, n=6)
-        if M.detail < 2:
-            M.boule(o + ax * .11 + nr * .045 + V(.074 * x, 0, 0), (.014, .02, .018), hexa('#120c09'), 'c_tete', CUIR, 6, 4)
-            M.boule(o + ax * .44 + nr * .02 + V(.04 * x, 0, 0), (.012, .016, .016), hexa('#0d0908'), 'c_tete', n=6, m=4)
-    # crinière et toupet
-    cr = [(0, -.93, 1.965), (0, -.83, 1.87), (0, -.70, 1.73), (0, -.58, 1.60), (0, -.44, 1.53)]
-    for i in range(5 if M.detail == 2 else 13):
-        k = i / (4 if M.detail == 2 else 12) * 3.99; j = int(k); p = V(*cr[j]).lerp(V(*cr[j + 1]), k - j)
-        L = .2 + M.rng.random() * .07
-        M.loft([(p + V(0, .01, -.02), V(.02, 0, 0), V(0, .075, .05), mixe('c_cou', 'c_corps', max(0, k - 2.8))), (p + V(.08, .02, -.06), V(.014, 0, .0), V(0, .07, .04), mixe('c_cou', 'c_corps', max(0, k - 2.8))),
-                (p + V(.115, .03, -L), V(.004, 0, 0), V(0, .03, .02), mixe('c_cou', 'c_corps', max(0, k - 2.8)))], crin, n=5)
-    M.tube([(0, -.94, 1.95), (0, -1.02, 1.93), (0, -1.07, 1.83)], [.03, .03, .006], crin, 'c_tete', n=5)
-    # queue
-    M.tube([(0, .78, 1.39), (0, .88, 1.37), (0, .95, 1.2), (0, .97, .98), (0, .97, .75), (0, .95, .52)], [.035, .05, .07, .08, .065, .01], crin,
-           ['c_corps', 'c_queue', 'c_queue', {'c_queue': .4, 'c_queue2': .6}, 'c_queue2', 'c_queue2'], n=8, )
-    # membres
+    d0, f0 = len(M.v), len(M.f)
+    # volumes de travail, toujours denses, fondus ensuite en une seule peau
+    D, M.detail = M.detail, 0
+    clair = melange(rb, hexa('#c9a184') if u['robe'] != 'gris' else hexa('#8f8d8a'), .16)
+    corps = [(-.80, 1.215, .06, .10), (-.75, 1.20, .135, .195), (-.64, 1.18, .195, .275), (-.45, 1.175, .222, .315), (-.25, 1.175, .248, .315), (0, 1.165, .268, .310),
+             (.22, 1.185, .268, .288), (.42, 1.235, .262, .272), (.6, 1.255, .245, .262), (.74, 1.245, .190, .22), (.84, 1.245, .09, .12)]
+    M.loft(M.lisse([(V(0, y, z), V(l, 0, 0), V(0, 0, h), 'c_corps') for y, z, l, h in corps], 2), rb, n=20, p=2.15)
+    enc = [((0, -.46, 1.24), .185, .30, 0), ((0, -.60, 1.36), .150, .265, .25), ((0, -.73, 1.51), .112, .215, .7), ((0, -.835, 1.665), .086, .168, 1), ((0, -.915, 1.79), .072, .125, 1), ((0, -.95, 1.86), .060, .085, 1)]
+    M.loft(M.lisse([(c, V(l, 0, 0), V(0, .8, .6).normalized() * h, mixe('c_corps', 'c_cou', k)) for c, l, h, k in enc], 2), rb, n=16)
+    ax = V(0, -.39, -.33).normalized(); nr = V(0, ax.z, -ax.y); o = V(0, -.95, 1.845)
+    tt = [(-.07, .045, .055, .0), (-.02, .072, .10, .0), (.05, .083, .128, -.006), (.11, .082, .130, -.008), (.18, .068, .108, .0), (.26, .054, .084, .008), (.34, .048, .068, .010), (.41, .050, .064, .006), (.465, .050, .060, .002), (.505, .036, .042, -.004)]
+    M.loft(M.lisse([(o + ax * k + nr * e, V(l, 0, 0), nr * h, 'c_tete', rb if k < .3 else melange(rb, ext, .8)) for k, l, h, e in tt], 2), rb, n=16)
     for s, x in (('D', -1), ('G', 1)):
         a, b, c = ('c_av%d%s' % (i, s) for i in (1, 2, 3))
-        M.loft([(V(.13 * x, -.47, 1.22), V(.075, 0, 0), V(0, .17, 0), 'c_corps'), (V(.15 * x, -.475, 1.02), V(.082, 0, 0), V(0, .13, 0), {'c_corps': .5, a: .5}),
-                (V(.152 * x, -.485, .84), V(.06, 0, 0), V(0, .085, 0), a), (V(.147 * x, -.495, .65), V(.043, 0, 0), V(0, .053, 0), a),
-                (V(.145 * x, -.503, .54), V(.044, 0, 0), V(0, .052, 0), {a: .5, b: .5}, ext), (V(.143 * x, -.495, .45), V(.032, 0, 0), V(0, .038, 0), b, ext),
-                (V(.141 * x, -.485, .25), V(.027, 0, 0), V(0, .034, 0), b, ext), (V(.14 * x, -.482, .16), V(.034, 0, 0), V(0, .042, 0), {b: .5, c: .5}, ext),
-                (V(.14 * x, -.515, .085), V(.032, 0, 0), V(0, .038, 0), c, ext)], rb, n=8)
-        M.loft([(V(.14 * x, -.52, .09), V(.04, 0, 0), V(0, .05, 0), c), (V(.14 * x, -.535, .0), V(.053, 0, 0), V(0, .066, 0), c)], hexa('#2a2420'), mat=CUIR, n=8)
+        M.loft(M.lisse([(V(.118 * x, -.45, 1.30), V(.085, 0, 0), V(0, .17, 0), 'c_corps'), (V(.142 * x, -.475, 1.10), V(.092, 0, 0), V(0, .165, 0), {'c_corps': .8, a: .2}), (V(.152 * x, -.478, .97), V(.079, 0, 0), V(0, .122, 0), {'c_corps': .35, a: .65}),
+                (V(.152 * x, -.482, .84), V(.060, 0, 0), V(0, .084, 0), a), (V(.147 * x, -.492, .68), V(.044, 0, 0), V(0, .055, 0), a),
+                (V(.145 * x, -.503, .56), V(.045, 0, 0), V(0, .054, 0), {a: .6, b: .4}, ext), (V(.145 * x, -.503, .51), V(.043, 0, 0), V(0, .051, 0), {a: .35, b: .65}, ext), (V(.143 * x, -.492, .43), V(.031, 0, 0), V(0, .038, 0), b, ext),
+                (V(.141 * x, -.485, .27), V(.028, 0, 0), V(0, .036, 0), b, ext), (V(.14 * x, -.480, .175), V(.037, 0, 0), V(0, .047, 0), {b: .6, c: .4}, ext),
+                (V(.14 * x, -.505, .11), V(.034, 0, 0), V(0, .041, 0), c, ext), (V(.14 * x, -.522, .07), V(.040, 0, 0), V(0, .050, 0), c, ext)], 3), rb, n=12)
         a, b, c = ('c_ar%d%s' % (i, s) for i in (1, 2, 3))
-        M.loft([(V(.12 * x, .5, 1.28), V(.11, 0, 0), V(0, .24, 0), 'c_corps'), (V(.15 * x, .52, 1.06), V(.105, 0, 0), V(0, .21, -.02), {'c_corps': .5, a: .5}),
-                (V(.155 * x, .58, .87), V(.075, 0, 0), V(0, .145, -.03), a), (V(.147 * x, .68, .68), V(.045, 0, 0), V(0, .075, -.03), a),
-                (V(.145 * x, .735, .58), V(.042, 0, 0), V(0, .065, 0), {a: .5, b: .5}, ext), (V(.145 * x, .725, .46), V(.034, 0, 0), V(0, .046, 0), b, ext),
-                (V(.145 * x, .705, .26), V(.029, 0, 0), V(0, .037, 0), b, ext), (V(.145 * x, .69, .16), V(.036, 0, 0), V(0, .044, 0), {b: .5, c: .5}, ext),
-                (V(.145 * x, .655, .085), V(.033, 0, 0), V(0, .039, 0), c, ext)], rb, n=8)
-        M.loft([(V(.145 * x, .65, .09), V(.04, 0, 0), V(0, .05, 0), c), (V(.145 * x, .635, .0), V(.053, 0, 0), V(0, .066, 0), c)], hexa('#2a2420'), mat=CUIR, n=8)
+        M.loft(M.lisse([(V(.118 * x, .52, 1.32), V(.125, 0, 0), V(0, .245, 0), 'c_corps'), (V(.148 * x, .54, 1.12), V(.112, 0, 0), V(0, .235, -.02), {'c_corps': .7, a: .3}), (V(.158 * x, .555, .95), V(.095, 0, 0), V(0, .185, -.03), {'c_corps': .2, a: .8}),
+                (V(.155 * x, .61, .80), V(.068, 0, 0), V(0, .118, -.03), a), (V(.147 * x, .69, .67), V(.046, 0, 0), V(0, .076, -.03), a),
+                (V(.145 * x, .742, .59), V(.042, 0, 0), V(0, .067, .01), {a: .6, b: .4}, ext), (V(.145 * x, .735, .52), V(.040, 0, 0), V(0, .058, 0), {a: .2, b: .8}, ext), (V(.145 * x, .720, .43), V(.034, 0, 0), V(0, .044, 0), b, ext),
+                (V(.145 * x, .705, .27), V(.030, 0, 0), V(0, .039, 0), b, ext), (V(.145 * x, .692, .175), V(.039, 0, 0), V(0, .049, 0), {b: .6, c: .4}, ext),
+                (V(.145 * x, .662, .11), V(.034, 0, 0), V(0, .042, 0), c, ext), (V(.145 * x, .645, .07), V(.040, 0, 0), V(0, .050, 0), c, ext)], 3), rb, n=12)
+        M.loft(M.lisse([(V(.043 * x, -.905, 1.875), V(.027, 0, 0), V(0, .022, 0), 'c_tete'), (V(.053 * x, -.915, 1.935), V(.029, 0, 0), V(0, .018, 0), 'c_tete'), (V(.056 * x, -.930, 1.99), V(.021, 0, 0), V(0, .014, 0), 'c_tete'), (V(.050 * x, -.945, 2.035), V(.007, 0, 0), V(0, .006, 0), 'c_tete')], 2), rb, n=10)
+    # muscles, arcades, ganaches, naseaux
+    bosses = [(o + ax * .06 + nr * -.055 + V(.07 * x, 0, 0), .06, V(.012 * x, 0, 0)) for x in (-1, 1)] + [(o + ax * .10 + nr * .07 + V(.065 * x, 0, 0), .035, V(.012 * x, 0, .006)) for x in (-1, 1)]
+    bosses += [(o + ax * .28 + V(.055 * x, 0, 0), .06, V(-.008 * x, 0, 0)) for x in (-1, 1)] + [(V(.22 * x, -.50, 1.18), .13, V(.022 * x, -.008, 0)) for x in (-1, 1)] + [(V(.25 * x, -.33, 1.25), .09, V(-.014 * x, 0, 0)) for x in (-1, 1)]
+    bosses += [(V(.25 * x, .62, 1.12), .17, V(.022 * x, .012, 0)) for x in (-1, 1)] + [(V(.27 * x, .33, 1.13), .10, V(-.020 * x, 0, 0)) for x in (-1, 1)] + [(V(.09 * x, -.76, 1.20), .08, V(.006 * x, -.030, 0)) for x in (-1, 1)] + [(V(0, -.79, 1.20), .035, V(0, .022, 0))]
+    M.sculpte(d0, bosses)
+    for i in range(d0, len(M.v)):       # ventre, flancs et poitrail un peu plus clairs
+        p = M.v[i]
+        if M.c[i] == rb: M.c[i] = melange(rb, clair, max(0, min(1, (1.12 - p.z) * 4)) if p.z > .7 and abs(p.y) < .6 else 0)
+    M.detail = D
+    M.peau_ = (d0, f0)
+    M.fond(d0, f0, .017, [3600, 1500, 620][D])
+    # balzanes et liste
+    if u.get('balzanes', u['robe'] in ('bai', 'alezan')):
+        for i in range(d0, len(M.v)):
+            p = M.v[i]; k = max(0, min(1, (.24 - p.z) * 14)) * (1 if (p.y > 0 and p.x > 0) or (u['robe'] == 'alezan' and p.y < 0 and p.x < 0) else 0)
+            q = p - o; t = q.dot(ax); h = q.dot(nr)
+            if .06 < t < .40 and h > .03: k = max(k, max(0, 1 - abs(p.x) / (.030 - .03 * abs(t - .15))) ** .5)
+            M.c[i] = melange(M.c[i], hexa('#d8d0c4'), k)
+    # sabots
+    for x in (-1, 1):
+        for y, cx, os_ in ((-.522, .14, 'c_av3'), (.645, .145, 'c_ar3')):
+            w = os_ + ('D' if x < 0 else 'G')
+            M.loft([(V(cx * x, y, .088), V(.041, 0, 0), V(0, .050, 0), w), (V(cx * x, y - .006, .05), V(.046, 0, 0), V(0, .057, 0), w), (V(cx * x, y - .014, .0), V(.054, 0, 0), V(0, .067, 0), w)], hexa('#2a2420'), mat=CUIR, n=12)
+    if M.detail < 2:
+        for x in (-1, 1):
+            e = o + ax * .105 + nr * .052 + V(.079 * x, 0, 0)
+            M.boule(e, (.010, .019, .016), hexa('#0e0806'), 'c_tete', (0, .15), 8, 5)
+            if M.detail == 0: M.tube([e + ax * -.024 + V(.002 * x, 0, 0), e + nr * .015 + V(.006 * x, 0, 0), e + ax * .022 + V(.002 * x, 0, 0)], .0045, melange(rb, (0, 0, 0), .35), 'c_tete', n=4)
+            M.boule(o + ax * .462 + nr * .020 + V(.044 * x, 0, 0), (.008, .013, .016), hexa('#0d0908'), 'c_tete', n=7, m=4)
+        M.tube([o + ax * .478 + V(-.046, 0, 0) - nr * .026, o + ax * .520 - nr * .018, o + ax * .478 + V(.046, 0, 0) - nr * .026], .0042, hexa('#120c0a'), 'c_tete', n=4)
+    # crinière : nappes de mèches tombant du même côté
+    cr = [V(0, -.945, 1.945), V(0, -.86, 1.90), V(0, -.745, 1.775), V(0, -.60, 1.625), V(0, -.46, 1.535), V(0, -.36, 1.495)]
+    fonce, gris = melange(crin, (0, 0, 0), .25), melange(crin, rb, .28)
+    n_l = {0: 54, 1: 18, 2: 7}[M.detail]
+    for i in range(n_l):
+        k = i / (n_l - 1) * 4.99; j = int(k); p = cr[j].lerp(cr[j + 1], k - j); tg = (cr[j + 1] - cr[j]).normalized()
+        L = (.27 - .02 * abs(k - 2.3)) * (.85 + .3 * M.rng.random()); ep = tg * (.021 if M.detail == 0 else .05 if M.detail == 1 else .11)
+        w = mixe('c_cou', 'c_corps', max(0, min(1, (k - 3.1) / 2)))
+        lw = .088 + .010 * max(0, k - 1.5) + .012 * M.rng.random(); dy = .03 * (M.rng.random() - .3)
+        M.loft([(p + V(-.012, 0, -.03), ep, V(0, 0, .014), w), (p + V(.02, 0, .004), ep, V(.006, 0, .010), w), (p + V(lw * .8, .01 + dy * .3, -.07), ep * 1.05, V(.009, 0, 0), w), (p + V(lw + .012, .02 + dy, -L * .7), ep * .8, V(.007, 0, 0), w), (p + V(lw + .010, .03 + dy * 1.4, -L), ep * .15, V(.002, 0, 0), w)], [crin, fonce, gris][i % 3], n=5)
+    for i in range({0: 7, 1: 3, 2: 1}[M.detail]):
+        x = (i - 3) * .011 if M.detail == 0 else (i - 1) * .02 if M.detail == 1 else 0
+        M.loft([(V(x * .5, -.925, 1.94), V(.012, 0, 0), V(0, .018, 0), 'c_tete'), (o + ax * .02 + nr * .118 + V(x, 0, 0), V(.012, 0, 0), nr * .010, 'c_tete'), (o + ax * (.13 + .03 * M.rng.random()) + nr * .125 + V(x * 1.3, 0, 0), V(.002, 0, 0), nr * .003, 'c_tete')], [crin, fonce, gris][i % 3], n=5)
+    # queue
+    q = [(0, .80, 1.385), (0, .895, 1.375), (0, .955, 1.22), (0, .985, 1.02), (0, .99, .80), (0, .975, .60), (0, .955, .44)]
+    wq = ['c_corps', 'c_queue', 'c_queue', {'c_queue': .4, 'c_queue2': .6}, 'c_queue2', 'c_queue2', 'c_queue2']
+    M.tube(q, [.032, .044, .058, .068, .066, .048, .008], crin, wq, n=10)
+    if M.detail == 0:
+        for i in range(22):
+            a = TAU * i / 22; cx, cy = math.cos(a), math.sin(a); L = .9 + .22 * M.rng.random()
+            M.tube([V(*c) * V(1, 1, 1) + V(cx * r, cy * r, 0) + V(0, 0, -(L - 1) * .5 * (t > 3) * (t - 3)) for t, (c, r) in enumerate(zip(q[1:], (.040, .057, .069, .070, .058, .030)))], [.008, .012, .014, .014, .011, .002], [crin, fonce, gris][i % 3], wq[1:], n=4)
     harnais(M, u)
 
 
 def harnais(M, u):
+    d0, f0 = M.peau_
+    bvh = BVHTree.FromPolygons(M.v, [f for f in M.f[f0:] if max((M.v[i] - V(0, 0, 1.15)).length for i in f) < 1.05])
+    def hors(p, e):
+        """Écarte un point de la robe du cheval d'au moins e."""
+        q, n, _, _ = bvh.find_nearest(p)
+        k = (p - q).dot(n)
+        return p + n * (e - k) if k < e else p
+    def colle(p, e):
+        q, n, _, _ = bvh.find_nearest(V(*p)); return q + n * e
     w = 'c_corps'
     fond, galon = u['schabraque']
     pr = [(-.5, 1.19, .225, .327), (-.25, 1.18, .25, .325), (0, 1.17, .268, .318), (.22, 1.19, .268, .3), (.42, 1.23, .265, .285), (.6, 1.245, .24, .265), (.72, 1.245, .19, .22)]
@@ -89,10 +137,22 @@ def harnais(M, u):
     # schabraque galonnée, pointe arrière tombante
     def sch(a, b):
         y = -.36 + a * 1.0
-        t = (b - .5) * 2 * (1.35 + .55 * max(0, a - .55))
-        return dos(y, t, .016)
-    nb = 12
-    M.nappe(sch, 10, nb, lambda a, b: galon if (a < .06 or a > .9 or b < .09 or b > .91) else fond, w)
+        if u.get('pointe'): y += .26 * max(0, a - .5) * 2 * abs(2 * b - 1) ** 2      # schabraque à pointes
+        t = (b - .5) * 2 * (1.42 + (.95 if u.get('pointe') else .5) * max(0, a - .5))
+        return hors(dos(y, t, .016 + .006 * math.sin(a * 16) * abs(2 * b - 1)), .013)
+    nb = 22
+    M.nappe(sch, 20, nb, lambda a, b: galon if (a < .05 or .87 < a < .95 or .045 < b < .115 or .885 < b < .955) else fond, w)
+    if M.detail < 2 and not u.get('pointe'):     # grenade ou chiffre dans l'angle
+        for x in (-1, 1):
+            p = sch(.74, .5 + .33 * x); M.boule(p + V(.006 * x, 0, 0), (.008, .030, .030), galon, w, n=8, m=4)
+            for k in (-1, 0, 1): M.tube([p + V(.008 * x, 0, .02), p + V(.006 * x, .028 * k, .07)], [.010, .002], galon, w, n=4)
+    mt = u.get('mouton')
+    if mt:       # peau de mouton sur la selle, bord festonné
+        d = len(M.v)
+        M.nappe(lambda a, b: hors(dos(-.40 + .74 * a, (b - .5) * 2 * 1.28, .034 + .05 * math.exp(-((a - .5) / .4) ** 2) * (1 - abs(2 * b - 1) ** 2)), .028), 22, 24, lambda a, b: mt if .05 < a < .95 and .04 < b < .96 else fond if b > 0 else galon, w, (0, .95))
+        for i in range(d, len(M.v)):
+            k = M.rng.random(); M.c[i] = melange(mt, hexa('#a89f8c'), .5 * k)
+            if M.detail < 2: M.v[i] = M.v[i] + V(0, 0, .010 * (k - .5)) + V(M.v[i].x, 0, 0) * (.05 * (k - .5))
     # selle, portemanteau, fontes
     M.loft([(V(0, -.24, 1.57), V(.1, 0, 0), V(0, 0, .05), w), (V(0, -.2, 1.55), V(.16, 0, -.0), V(0, 0, .05), w), (V(0, 0, 1.515), V(.19, 0, 0), V(0, 0, .045), w),
             (V(0, .2, 1.54), V(.17, 0, 0), V(0, 0, .05), w), (V(0, .26, 1.575), V(.1, 0, 0), V(0, 0, .035), w)], C['cuir'], mat=CUIR, n=10)
@@ -105,9 +165,12 @@ def harnais(M, u):
     # sangles, poitrail, bride, rênes
     an = []
     if M.detail < 2:
-        M.ruban([(dos(-.18, .3 + i * (TAU - .6) / 14, .008), dos(-.18, .3 + i * (TAU - .6) / 14, 1) - dos(-.18, .3 + i * (TAU - .6) / 14, 0)) for i in range(15)], .06, C['noir'], w)
-        M.tube([(-.24, -.32, 1.36), (-.215, -.58, 1.27), (-.12, -.76, 1.2), (0, -.815, 1.18), (.12, -.76, 1.2), (.215, -.58, 1.27), (.24, -.32, 1.36)], .014, C['noir'], w, CUIR, 5)
-        M.boule((0, -.83, 1.18), (.03, .012, .03), C['laiton'], w, LAITON, 8, 3)
+        sg = [dos(-.18, .3 + i * (TAU - .6) / 22, .0) for i in range(23)]
+        M.ruban([(hors(p, .007), p - V(0, p.y, 1.17)) for p in sg], .06, C['noir'], w)
+        pt = [(-.27, -.28, 1.34), (-.27, -.42, 1.30), (-.24, -.56, 1.26), (-.17, -.70, 1.22), (-.08, -.80, 1.19), (0, -.83, 1.18), (.08, -.80, 1.19), (.17, -.70, 1.22), (.24, -.56, 1.26), (.27, -.42, 1.30), (.27, -.28, 1.34)]
+        cp = [colle(p, .006) for p in pt]
+        M.tube(M_lisse(cp), .013, C['noir'], w, CUIR, 5, .6)
+        M.boule(colle((0, -.83, 1.18), .012), (.03, .012, .03), C['laiton'], w, LAITON, 8, 3)
         ax = V(0, -.39, -.33).normalized(); nr = V(0, ax.z, -ax.y); o = V(0, -.95, 1.845)
         for k, l, h in ((.3, .057, .084), (.03, .086, .127)):
             M.loft([(o + ax * (k - .012), V(l, 0, 0), nr * h, 'c_tete'), (o + ax * (k + .012), V(l, 0, 0), nr * (h - .003), 'c_tete')], C['noir'], mat=CUIR, n=10, bouts=(False, False))

@@ -10,6 +10,7 @@ import bpy
 import numpy as np
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 TAU = math.tau
 MAT = (0.0, 0.85)       # tissu
@@ -39,6 +40,7 @@ class Maillage:
         self.pans = []
         self.double = set()   # sommets de surfaces ouvertes, éclairées des deux côtés
         self.detail = detail
+        self.fc = {}          # couleur propre à une face : limites nettes entre deux tissus
         self.rng = random.Random(graine)
 
     def seg(self, n):
@@ -49,15 +51,17 @@ class Maillage:
         self.w.append(w if isinstance(w, dict) else {w: 1.0})
         return len(self.v) - 1
 
-    def loft(self, anneaux, coul, w=None, mat=MAT, n=12, bouts=(True, True), p=2.0, bruit=0.0):
-        """Peau tendue entre des anneaux (centre, axeA, axeB[, poids[, couleur]])."""
+    def loft(self, anneaux, coul, w=None, mat=MAT, n=12, bouts=(True, True), p=2.0, bruit=0.0, net=False, pli=None):
+        """Peau tendue entre des anneaux (centre, axeA, axeB[, poids[, couleur]]).
+        net : chaque bande prend la couleur de son anneau d'arrivée, sans dégradé.
+        pli(k, t) : relief ajouté (mètres) selon l'anneau (0 à 1) et l'angle ; pli peut aussi valoir (amplitude, sens)."""
         n = self.seg(n)
         # sens de parcours tel que les normales sortent toujours
         sens = sum((Vector(q[0]) - Vector(r[0])).dot(Vector(r[1]).cross(Vector(r[2])).normalized()) for r, q in zip(anneaux, anneaux[1:]))
         if sens < 0:
             anneaux = [(r[0], r[1], -Vector(r[2]), *r[3:]) for r in anneaux]
         prec = prem = None
-        for an in anneaux:
+        for k_an, an in enumerate(anneaux):
             c, a, b = Vector(an[0]), Vector(an[1]), Vector(an[2])
             wi = an[3] if len(an) > 3 and an[3] is not None else w
             co = an[4] if len(an) > 4 else coul
@@ -69,12 +73,15 @@ class Maillage:
                     ct = math.copysign(abs(ct) ** (2 / p), ct)
                     st = math.copysign(abs(st) ** (2 / p), st)
                 q = c + a * ct + b * st
+                if pli and self.detail == 0:
+                    q += (q - c).normalized() * pli(k_an / (len(anneaux) - 1), t)
                 if bruit:
                     q += (q - c).normalized() * (self.rng.random() - .5) * 2 * bruit
                 ids.append(self.add(q, co, mat, wi))
             if prec:
                 for i in range(n):
                     j = (i + 1) % n
+                    if net: self.fc[len(self.f)] = co
                     self.f.append((prec[i], prec[j], ids[j], ids[i]))
             else:
                 prem = ids
@@ -83,6 +90,26 @@ class Maillage:
             self.f.append(tuple(reversed(prem)))
         if bouts[1]:
             self.f.append(tuple(prec))
+
+    def lisse(self, anneaux, n=2):
+        """Intercale des anneaux (Catmull-Rom) sur le modèle proche."""
+        if self.detail: return anneaux
+        r, N = [], len(anneaux)
+        def w_(x): return x if isinstance(x, dict) else {x: 1.0}
+        for i in range(N - 1):
+            p = [anneaux[max(0, min(N - 1, i + d))] for d in (-1, 0, 1, 2)]
+            for j in range(n):
+                t = j / n
+                q = [(.5 * (2 * Vector(b) + (Vector(c) - Vector(a)) * t + (2 * Vector(a) - 5 * Vector(b) + 4 * Vector(c) - Vector(d)) * t * t + (3 * Vector(b) - Vector(a) - 3 * Vector(c) + Vector(d)) * t ** 3))
+                     for a, b, c, d in zip(*(k[:3] for k in p))]
+                if len(p[1]) > 3:
+                    if p[1][3] is None: q.append(None)
+                    else:
+                        a, b = w_(p[1][3]), w_(p[2][3]); m = {k: a.get(k, 0) * (1 - t) + b.get(k, 0) * t for k in {**a, **b}}
+                        m = dict(sorted(m.items(), key=lambda e: -e[1])[:2]); S = sum(m.values()); q.append({k: v / S for k, v in m.items() if v > 0})
+                if len(p[1]) > 4: q.append(tuple(x * (1 - t) + y * t for x, y in zip(p[1][4], p[2][4])))
+                r.append(tuple(q))
+        return r + [anneaux[-1]]
 
     def vert(self, profil, coul, w=None, mat=MAT, n=12, x=0, **k):
         """Loft vertical : profil = (z, rx, ry[, cy[, poids[, couleur]]])."""
@@ -158,11 +185,16 @@ class Maillage:
         f0 = len(self.f)
         for j in range(nv):
             for i in range(nu):
+                if callable(coul): self.fc[len(self.f)] = coul((i + .5) / nu, (j + .5) / nv)
                 self.f.append((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i]))
         self.pans.append((f0, len(self.f)))
 
     def ruban(self, pts, larg, coul, w, mat=CUIR, nrm=None):
         """Bande plate suivant des points (point, normale)."""
+        if self.detail == 0 and len(pts) > 3:
+            W = w if isinstance(w, list) else [w] * len(pts)
+            an = self.lisse([(q, n, n, W[i]) for i, (q, n) in enumerate(pts)], 2)
+            pts, w = [(a[0], a[1]) for a in an], [a[3] for a in an]
         prec, f0 = None, len(self.f)
         for i, (q, nr) in enumerate(pts):
             a, b = pts[max(i - 1, 0)][0], pts[min(i + 1, len(pts) - 1)][0]
@@ -179,6 +211,38 @@ class Maillage:
         for i in range(debut, len(self.v)):
             self.v[i] = M @ self.v[i]
 
+    def sculpte(self, debut, bosses):
+        """Déplace les sommets : bosses = (centre, rayon, déplacement)."""
+        for i in range(debut, len(self.v)):
+            p = self.v[i]; d = V(0, 0, 0)
+            for c, r, k in bosses:
+                e = (p - Vector(c)).length_squared / (r * r)
+                if e < 6: d += Vector(k) * math.exp(-e)
+            self.v[i] = p + d
+
+    def fond(self, d, f0, voxel, cible):
+        """Fond en une seule peau organique les volumes ajoutés depuis le sommet d et la face f0."""
+        me = bpy.data.meshes.new('fond'); me.from_pydata([tuple(v) for v in self.v[d:]], [], [tuple(i - d for i in f) for f in self.f[f0:]])
+        ob = bpy.data.objects.new('fond', me); bpy.context.scene.collection.objects.link(ob)
+        m = ob.modifiers.new('a', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = voxel
+        m = ob.modifiers.new('b', 'SMOOTH'); m.factor = .5; m.iterations = 4
+        m = ob.modifiers.new('c', 'DECIMATE'); dg = bpy.context.evaluated_depsgraph_get()
+        m.show_viewport = False; dg.update(); n = sum(len(q.vertices) - 2 for q in ob.evaluated_get(dg).data.polygons)
+        m.ratio = min(1, cible / n); m.show_viewport = True; dg.update(); ev = ob.evaluated_get(dg).data
+        vs = [q.co.copy() for q in ev.vertices]; fs = [tuple(q.vertices) for q in ev.polygons]
+        kd = KDTree(len(self.v) - d)
+        for i in range(d, len(self.v)): kd.insert(self.v[i], i)
+        kd.balance(); cs, ms, ws = [], [], []
+        for q in vs:
+            pr = [(i, 1 / (e + .012) ** 2) for _, i, e in kd.find_n(q, 6)]; S = sum(k for _, k in pr); w = {}
+            for i, k in pr:
+                for b, x in self.w[i].items(): w[b] = w.get(b, 0) + x * k / S
+            w = dict(sorted(w.items(), key=lambda e: -e[1])[:2]); T = sum(w.values()); ws.append({b: x / T for b, x in w.items()})
+            cs.append(tuple(sum(self.c[i][j] * k for i, k in pr) / S for j in range(3))); ms.append(self.m[pr[0][0]])
+        self.v[d:], self.c[d:], self.m[d:], self.w[d:] = vs, cs, ms, ws
+        self.f[f0:] = [tuple(i + d for i in f) for f in fs]
+        bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
+
     def occlusion(self, force=.6, portee=.35, rayons=26):
         """Occlusion ambiante cuite dans les couleurs, par lancer de rayons."""
         bvh = BVHTree.FromPolygons(self.v, self.f)
@@ -192,7 +256,7 @@ class Maillage:
             z = 1 - 2 * (i + .5) / rayons
             r, a = math.sqrt(1 - z * z), i * 2.39996
             dirs.append(V(r * math.cos(a), r * math.sin(a), z))
-        cote = [0.0] * len(self.v)
+        cote = [0.0] * len(self.v); self.o = [1.0] * len(self.v)
         for i, p in enumerate(self.v):
             n0, occ, res = nor[i].normalized(), 1, []
             for n in ((n0, -n0) if i in self.double else (n0,)):
@@ -210,7 +274,7 @@ class Maillage:
             o = 1 - force * occ
             # légère irrégularité de teinte, comme un drap usé
             o *= 1 + .07 * noise.noise(p * 9)
-            self.c[i] = tuple(min(1, x * o) for x in self.c[i])
+            self.o[i] = o
 
         # les surfaces ouvertes présentent leur face la plus dégagée
         for a, b in self.pans:
@@ -220,8 +284,9 @@ class Maillage:
     def objet(self, nom, armature=None, angle=48):
         me = bpy.data.meshes.new(nom)
         me.from_pydata([tuple(v) for v in self.v], [], self.f)
-        ca = me.color_attributes.new('Couleur', 'FLOAT_COLOR', 'POINT')
-        ca.data.foreach_set('color', np.array([(*c, 1) for c in self.c], 'f').ravel())
+        ca = me.color_attributes.new('Couleur', 'FLOAT_COLOR', 'CORNER')
+        o = getattr(self, 'o', [1.0] * len(self.v))
+        ca.data.foreach_set('color', np.array([(*(min(1, x * o[i]) for x in self.fc.get(k, self.c[i])), 1) for k, f in enumerate(self.f) for i in f], 'f').ravel())
         uv = me.uv_layers.new(name='MetalRugosite')
         idx = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', idx)
         uv.data.foreach_set('uv', np.array(self.m, 'f')[idx].ravel())

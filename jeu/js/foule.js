@@ -35,7 +35,7 @@ function habille(mat, tex, rigide) {
 function instancie(geo, tex, max, ombre) {
   const g = new THREE.InstancedBufferGeometry();
   for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) if (geo.attributes[k]) g.setAttribute(k, geo.attributes[k]);
-  g.setIndex(geo.index);
+  g.setIndex(geo.index); const { fin, gros } = geo.userData; if (gros) g.setDrawRange(0, fin);
   const aImage = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage);
   const aTeinte = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aTeinte', aTeinte); if (tex) g.setAttribute('aImage', aImage);
@@ -44,8 +44,22 @@ function instancie(geo, tex, max, ombre) {
   m.customDepthMaterial = habille(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), tex, rigide);
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.castShadow = ombre; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.visible = false;
+  if (gros) { m.onBeforeShadow = () => g.setDrawRange(fin, gros); m.onAfterShadow = () => g.setDrawRange(0, fin); }
   m.aImage = aImage; m.aTeinte = aTeinte; m.capacite = max;
   return m;
+}
+
+/** Réunit deux niveaux de détail : le fin se voit, le grossier, rangé à la suite, ne sert qu'à l'ombre portée. */
+function avecOmbre(fin, gros) {
+  const g = new THREE.BufferGeometry(), n = fin.attributes.position.count, m = gros.attributes.position.count;
+  for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight']) {
+    const a = fin.attributes[k], b = gros.attributes[k]; if (!a) continue;
+    const t = a.itemSize, d = new a.array.constructor((n + m) * t);
+    let o = 0; for (const q of [a, b]) { const r = q.isInterleavedBufferAttribute, e = r ? q.data.array : q.array, pas = r ? q.data.stride : t, d0 = r ? q.offset : 0; for (let i = 0; i < q.count; i++) for (let c = 0; c < t; c++) d[o++] = e[i * pas + d0 + c]; }
+    g.setAttribute(k, new THREE.BufferAttribute(d, t, a.normalized));
+  }
+  const I = fin.index.array, J = gros.index.array, ix = new Uint32Array(I.length + J.length); ix.set(I); for (let i = 0; i < J.length; i++) ix[I.length + i] = J[i] + n;
+  g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData = { fin: I.length, gros: J.length }; return g;
 }
 
 /** Une famille de modèles partageant un squelette (homme ou cavalier). */
@@ -57,6 +71,7 @@ export class Famille {
     this.clips = meta.clips; this.ips = meta.ips;
     let squelette;
     gltf.scene.traverse(o => { if (o.isSkinnedMesh) { squelette ??= o.skeleton; this.geos.set(o.name, o.geometry); } });
+    for (const k of [...this.geos.keys()].sort()) { const [, nom, l] = k.match(/^(.*)_(\d)$/) ?? []; const g = this.geos.get(`${nom}_${+l + 1}`); if (g) this.geos.set(k, avecOmbre(this.geos.get(k), g)); }
     const os = squelette.bones, L = os.length * 3;
     const anim = gltf.animations[0];
     const H = Math.round(anim.duration * this.ips) + 1;

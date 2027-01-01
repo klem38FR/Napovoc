@@ -242,7 +242,7 @@ export class Rendu {
     if (this.herbeM) { this.herbeM.uniforms.t.value = this.temps; const R = Math.min(130, 46 + v.d * .8); this.herbeM.uniforms.R.value = R; const d = Math.min(v.d * .25, R * .3); this.herbeM.uniforms.c.value.set(v.x + Math.sin(v.cap) * d, 0, v.z + Math.cos(v.cap) * d); }
     const fr = this._fr ??= new THREE.Frustum(), M = this._m ??= new THREE.Matrix4(), S = this._s ??= new THREE.Sphere(new V(), 2.6), P = this._p ??= new V(), A = this._a ??= new V(); fr.setFromProjectionMatrix(M.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse));
     this.homme.debut(); this.cavalier.debut(); const vus = new Set();
-    const z0 = [14, 20, 26][this.qualite], z1 = [40, 62, 85][this.qualite];
+    const z0 = [7, 11, 16][this.qualite], z1 = [30, 48, 72][this.qualite];
     for (const u of b.unites) {
       const cav = u.type === 'cavalerie' || u.type === 'napoleon', F = cav ? this.cavalier : this.homme;
       for (const h of u.hommes) {

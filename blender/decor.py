@@ -5,12 +5,12 @@ from homme import C
 
 def canon(M, bois):
     """Pièce de 12 inspirée du système Gribeauval, sans les roues (objet séparé)."""
-    w, br = 'x', hexa('#a9823c')
+    w, br = 'x', hexa('#97702f')
     z = 1.1
     prof = [(.98, .03), (.95, .05), (.9, .035), (.87, .06), (.84, .165), (.78, .175), (.76, .155), (.4, .15), (.38, .162), (.34, .162), (.32, .14), (-.15, .132), (-.17, .145), (-.21, .145), (-.23, .118), (-1.05, .1), (-1.07, .108),
             (-1.12, .108), (-1.16, .1), (-1.24, .135), (-1.3, .128), (-1.3, .065)]
     if M.detail: prof = [q for i, q in enumerate(prof) if i in (0, 3, 4, 7, 10, 14, 15, 19, 20, 21)]
-    M.loft([(V(0, y, z + (-y) * .03), V(r, 0, 0), V(0, 0, r)) for y, r in prof], br, w, (.85, .32), 16)
+    M.loft([(V(0, y, z + (-y) * .03), V(r, 0, 0), V(0, 0, r)) for y, r in prof], br, w, (.85, .36), 32)
     M.loft([(V(0, -1.302, z + .039), V(.064, 0, 0), V(0, 0, .064)), (V(0, -1.303, z + .039), V(.01, 0, 0), V(0, 0, .01))], hexa('#0b0a09'), w, n=12)
     M.tube([(-.32, .06, z - .03), (.32, .06, z - .03)], .055, br, w, (.85, .32), 10)
     if M.detail == 0:
@@ -31,14 +31,42 @@ def canon(M, bois):
     M.tube([(-.86, -.02, .735), (.86, -.02, .735)], .045, C['fer'], w, ACIER, 8)
     M.tube([(-.28, 2.05, .36), (-.34, 2.5, .48)], .03, bois, w, BOIS, 6)
     M.tube([(.28, 2.05, .36), (.34, 2.5, .48)], .03, bois, w, BOIS, 6)
-    M.vert([(.52, .1, .1, -.45), (.74, .13, .13, -.45)], C['bois'], w, BOIS, 10)
+    M.vert([(.50, .1, .1, -.45), (.74, .13, .13, -.45)], C['bois'], w, BOIS, 16)
+    for zz, r in ((.54, .108), (.69, .126)): M.vert([(zz, r, r, -.45), (zz + .022, r + .003, r + .003, -.45)], C['fer'], w, ACIER, 16, bouts=(False, False))
+    if M.detail: return
+    M.tube([(-.13, -.45, .72), (-.10, -.45, .80), (0, -.45, .84), (.10, -.45, .80), (.13, -.45, .72)], .008, C['fer'], w, ACIER, 5)
+    # lumière, guidon, armes gravées et listels du tube
+    M.boule((0, .74, z + .140), (.018, .018, .010), C['noir'], w, n=8, m=4)
+    M.boule((0, -1.25, z + .175), (.012, .03, .014), br, w, (.85, .36), 7, 4)
+    for y, r in ((.58, .153), (.12, .1385), (-.55, .1115)):
+        M.loft([(V(0, y + e, z - y * .03), V(r + h, 0, 0), V(0, 0, r + h)) for e, h in ((-.02, -.002), (-.010, .007), (.010, .007), (.02, -.002))], br, w, (.85, .36), 32, bouts=(False, False))
+    M.boule((0, .48, z + .142), (.05, .06, .012), br, w, (.85, .36), 10, 4)
+    # têtes de boulons et chaînes des flasques
+    for x in (-1, 1):
+        for y, zz, h in ((-.3, .96, .19), (.35, .88, .185), (1.3, .555, .135)):
+            X = x * (.19 + .05 * max(0, (y - .2) / 2.2) + .052)
+            for dz in (-.6, 0, .6): M.boule((X, y, zz + dz * h), (.008, .016, .016), hexa('#2a2b2e'), w, (.6, .5), 7, 3)
+        ch = [V(x * .262, .55 + i * .055, .80 - .05 * i * .33 - .11 * math.sin(math.pi * i / 13)) for i in range(14)]
+        for i, (a, b) in enumerate(zip(ch, ch[1:])): M.tube([a, b], .010 if i % 2 else .006, C['fer'], w, ACIER, 5)
+        M.tube([(x * .25, 1.75, .40), (x * .30, 1.78, .42), (x * .30, 1.86, .38), (x * .25, 1.88, .35)], .010, C['fer'], w, ACIER, 5)   # crochets à bricole
+    # coffret à munitions entre les flasques, à couvercle en toit
+    M.boite((0, 1.02, .76), (.30, .46, .20), bois, w, BOIS, Matrix.Rotation(-.30, 3, 'X'))
+    M.loft([(V(0, 1.02 + dy, .875 - .31 * dy), V(.17, 0, 0), V(0, .01, .055)) for dy in (-.24, .24)], bois, w, BOIS, 6)
+    for dy in (-.14, .14): M.boite((0, 1.02 + dy, .78 - .31 * dy), (.312, .035, .215), C['noir'], w, (.6, .5), Matrix.Rotation(-.30, 3, 'X'))
+    # vis de pointage et cordage de prolonge enroulé
+    for k in range(4): M.tube([V(.07 * math.cos(k * TAU / 4), .69 + .07 * math.sin(k * TAU / 4), .80), V(0, .69, .80)], .010, C['laiton'], w, LAITON, 5)
+    co = [V(.13 * math.cos(t * TAU / 12) * (1 + .03 * (t // 12)), 1.55 + .22 * math.sin(t * TAU / 12) * (1 + .03 * (t // 12)), .56 - .11 * math.sin(t * TAU / 12) + .016 * (t // 12)) for t in range(37)]
+    M.tube(co, .013, C['chanvre'], w, n=5)
+    # anneau de crosse
+    M.tube([(0 + .05 * math.cos(t), 2.5 + .05 * math.sin(t), .09) for t in [i * TAU / 10 for i in range(11)]], .012, C['fer'], w, ACIER, 5)
+    M.boite((0, 2.38, .10), (.44, .12, .10), bois, w, BOIS)
 
 
 def roue(M, bois):
     """Roue de 1,46 m, axe X, centrée à l'origine, avec écuanteur."""
     w, R = 'x', .735
     n = 12
-    N = 30 if M.detail == 0 else 18 if M.detail == 1 else 12
+    N = 42 if M.detail == 0 else 18 if M.detail == 1 else 12
     for r0, r1, l, co, mt in ((R - .1, R - .012, .035, bois, BOIS), (R - .014, R, .04, C['fer'], ACIER)):
         prec = prem = None
         for i in range(N):
@@ -55,6 +83,11 @@ def roue(M, bois):
         M.tube([(.05, .06 * math.cos(a), .06 * math.sin(a)), (0, (R - .09) * math.cos(a), (R - .09) * math.sin(a))], [.032, .024], bois, w, BOIS, 6)
     M.loft([(V(x, 0, 0), V(0, r, 0), V(0, 0, r)) for x, r in ((-.13, .075), (-.05, .11), (.06, .115), (.2, .075), (.22, .05))], bois, w, BOIS, 12)
     M.tube([(.19, 0, 0), (.235, 0, 0)], .06, C['fer'], w, ACIER, 10)
+    if M.detail == 0:
+        for x, r in ((-.10, .093), (.10, .104), (.17, .085)): M.loft([(V(x - .012, 0, 0), V(0, r, 0), V(0, 0, r)), (V(x + .012, 0, 0), V(0, r, 0), V(0, 0, r))], C['fer'], w, ACIER, 14, bouts=(False, False))
+        for i in range(6):       # liens de fer aux joints des jantes, et clous
+            a = TAU * i / 6; d, e = V(0, math.cos(a), math.sin(a)), V(0, -math.sin(a), math.cos(a))
+            for x in (-1, 1): M.loft([(d * (R - .055) + e * t + V(.036 * x, 0, 0), V(.004, 0, 0), d * .040) for t in (-.05, .05)], C['noir'], w, (.6, .5), 6)
 
 
 def caisson(M, bois):
