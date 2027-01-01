@@ -54,7 +54,7 @@ npm test                        # ordres, réserve hors connexion, batailles sim
 
 Les batailles sont imaginaires et les valeurs de combat sont des valeurs de jeu. Les uniformes s'inspirent de [cette page sur la Grande Armée](https://en.wikipedia.org/wiki/Uniforms_of_La_Grande_Arm%C3%A9e) et de [celle-ci sur l'infanterie autrichienne](https://www.wtj.com/games/republique/uniforms/infoto_at_line-inf.htm), la cadence du canon de [napoleon.org](https://www.napoleon.org/histoire-des-2-empires/articles/des-armes-et-de-la-poudre/) ; ils sont simplifiés.
 
-Musique : *La Chanson de l'oignon*, air traditionnel français, notes relevées sur [flutetunes.com](https://www.flutetunes.com/tunes.php?id=2010). L'arrangement est propre au jeu et joué par synthèse dans `jeu/js/musique.js`, sans reprendre aucun enregistrement.
+Musique : *La Chanson de l'oignon*, air traditionnel français, notes relevées sur [flutetunes.com](https://www.flutetunes.com/tunes.php?id=2010). L'arrangement pour orchestre militaire est propre au jeu : `python3 outils/musique.py` le joue avec les instruments échantillonnés de MuseScore_General (licence MIT, `jeu/sons/LICENSE`) et produit `jeu/sons/oignon.mp3`. Aucun enregistrement existant n'est repris.
 
 Licences des composants : three.js (`jeu/vendor/LICENSE`), polices (`jeu/polices/`).
 

@@ -1,5 +1,5 @@
-// Ambiance sonore entièrement synthétisée (aucun fichier audio).
-import { composeMusique } from './musique.js';
+// Ambiance sonore : bruits de bataille synthétisés, musique enregistrée par outils/musique.py.
+const MARCHE = { url: 'sons/oignon.mp3', debut: .25, duree: 66.92308 }; // la boucle est entourée d'une marge qui la prolonge de chaque côté
 export class Sons {
   constructor() { this.vol = .7; this.volMus = .5; this.joue = false; this.pret = false; this.dernier = {}; }
   demarre() {
@@ -11,17 +11,17 @@ export class Sons {
     // réverbération de plaine
     const ir = C.createBuffer(2, C.sampleRate * 2.2, C.sampleRate); for (const k of [0, 1]) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 3.5; }
     this.echo = C.createConvolver(); this.echo.buffer = ir; const g = C.createGain(); g.gain.value = .3; this.echo.connect(g).connect(this.duck);
-    const gm = this.gmus = C.createGain(), em = C.createGain(); gm.gain.value = 0; em.gain.value = .35; gm.connect(this.duck); gm.connect(em).connect(this.echo);
+    const gm = this.gmus = C.createGain(); gm.gain.value = 0; gm.connect(this.duck);
     this.pret = true;
   }
   volume(v) { this.vol = v; if (this.maitre) this.maitre.gain.value = v; }
   volumeMusique(v) { this.volMus = v; this.regleMusique(); }
-  regleMusique() { if (this.gmus) this.gmus.gain.setTargetAtTime(this.joue && !document.hidden ? this.volMus * .9 : 0, this.ctx.currentTime, .25); }
+  regleMusique() { if (this.gmus) this.gmus.gain.setTargetAtTime(this.joue && !document.hidden ? this.volMus * .75 : 0, this.ctx.currentTime, .25); }
   /** Lance ou arrête la musique ; elle repart du début à chaque bataille. */
   async musique(oui) {
     this.joue = oui; this.regleMusique(); const C = this.ctx; if (!C) return;
     if (!oui) { const s = this.source; this.source = null; s?.stop(C.currentTime + 1.5); return; }
-    try { this.morceau ??= composeMusique(C); const m = await this.morceau; if (!this.joue || this.source) return; const s = this.source = C.createBufferSource(); s.buffer = m; s.loop = true; s.connect(this.gmus); s.start(); } catch (e) { this.morceau = null; console.warn('musique', e); }
+    try { this.morceau ??= fetch(MARCHE.url).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(a => C.decodeAudioData(a)); const m = await this.morceau; if (!this.joue || this.source) return; const s = this.source = C.createBufferSource(); s.buffer = m; s.loop = true; s.loopStart = MARCHE.debut; s.loopEnd = MARCHE.debut + MARCHE.duree; s.connect(this.gmus); s.start(0, MARCHE.debut); } catch (e) { this.morceau = null; console.warn('musique', e); }
   }
   /** Baisse la bataille pendant que le joueur parle. */
   baisse(oui) { if (this.pret) this.duck.gain.setTargetAtTime(oui ? .22 : 1, this.ctx.currentTime, oui ? .05 : .35); }
