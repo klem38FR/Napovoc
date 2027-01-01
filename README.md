@@ -2,17 +2,13 @@
 
 Jeu de guerre napoléonien en 3D, commandé à la voix en français. Vous êtes Napoléon, face aux Autrichiens.
 
-## Jouer dans le navigateur
+## Lancer le jeu
 
-Ouvrez <https://klem38fr.github.io/Napovoc/> dans Chrome ou Edge sur ordinateur, et autorisez le micro.
-Ici, c'est le navigateur qui reconnaît la voix : selon le navigateur, le son peut être envoyé au service de son éditeur ([MDN](https://developer.mozilla.org/docs/Web/API/SpeechRecognition)).
+Ouvrez <https://klem38fr.github.io/Napovoc/> dans Chrome sur ordinateur, et autorisez le micro.
 
-## Installer l'application (Windows 64 bits)
+**L'installer** : bouton « Installer le jeu sur cet appareil » à l'accueil, ou icône d'installation dans la barre d'adresse de Chrome. Le jeu s'ouvre alors dans sa propre fenêtre.
 
-Téléchargez `Napovoc-Installation-….exe` dans les [publications du dépôt](../../releases/latest), puis double-cliquez dessus.
-L'application n'est pas signée : si Windows SmartScreen s'affiche, choisissez « Informations complémentaires » puis « Exécuter quand même ».
-
-Dans l'application, la reconnaissance vocale fonctionne sans Internet : le son du micro est traité sur l'ordinateur et n'en sort pas.
+**Sans Internet** : après une première visite complète, le jeu se lance hors connexion. Pour la voix, téléchargez d'abord la voix française dans **Paramètres**, « Voix sans Internet » (Chrome 139 ou plus récent sur ordinateur, [compatibilité](https://developer.mozilla.org/docs/Web/API/SpeechRecognition/install_static#browser_compatibility)). Elle est alors reconnue sur l'appareil. Sinon, Chrome envoie le son à son service en ligne ([MDN](https://developer.mozilla.org/docs/Web/API/SpeechRecognition)), et sans Internet il reste l'écrit et la souris.
 
 ## Jouer
 
@@ -45,18 +41,18 @@ Touche `M` : micro. `F11` : plein écran. On peut aussi écrire les ordres ou ut
 
 ```
 node serveur.mjs                # le jeu dans Chrome ou Edge : http://localhost:8123
-npm test                        # compréhension des ordres, puis batailles simulées
-cd application && npm install && npm run modele && npm start    # l'application
-npm run installateur            # l'installateur (sous Windows)
+npm test                        # ordres, réserve hors connexion, batailles simulées
 ```
 
 - `blender/` : les scripts qui modèlent et animent tout dans Blender 5.2 (module `bpy`), et les scènes `.blend` produites. `python blender/construire.py` régénère `jeu/modeles/`.
 - `jeu/js/ordres.js` : du texte entendu vers les ordres. `bataille.js` : la simulation. `ia.js` : l'adversaire. `rendu.js` et `foule.js` : l'affichage.
-- `application/ecoute.cjs` : la reconnaissance vocale et ses corrections.
-- À chaque envoi sur GitHub, l'application est construite sous Windows, installée, puis testée avec trois ordres parlés par une voix de synthèse.
+- `jeu/js/voix.js` : le micro et la reconnaissance vocale. `jeu/sw.js` : le fonctionnement hors connexion.
+- GitHub Pages publie directement la branche principale.
 
 ## Histoire et limites
 
 Les batailles sont imaginaires et les valeurs de combat sont des valeurs de jeu. Les uniformes s'inspirent de [cette page sur la Grande Armée](https://en.wikipedia.org/wiki/Uniforms_of_La_Grande_Arm%C3%A9e) et de [celle-ci sur l'infanterie autrichienne](https://www.wtj.com/games/republique/uniforms/infoto_at_line-inf.htm), la cadence du canon de [napoleon.org](https://www.napoleon.org/histoire-des-2-empires/articles/des-armes-et-de-la-poudre/) ; ils sont simplifiés.
 
-Licences des composants : `application/LICENCES.txt`, `jeu/vendor/LICENSE`, `jeu/polices/`.
+Licences des composants : three.js (`jeu/vendor/LICENSE`), polices (`jeu/polices/`).
+
+Le projet a eu une application Windows jusqu'à la version 1.1.0 ; elle n'est plus développée.

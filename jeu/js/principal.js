@@ -26,7 +26,7 @@ const fait = new Set(); let attente = null;
 const voix = new Voix(recoit, (e, d) => {
   $('parametres').classList.toggle('ecoute', e === 'ecoute'); suitParametres(e, d);
   const m = $('micro'); m.className = e === 'ecoute' ? 'ecoute' : e === 'absent' || e === 'refus' ? 'coupe' : '';
-  const t = { ecoute: 'Je vous écoute, Sire', pret: 'Cliquez sur le micro ou touche M pour parler', arret: 'Micro arrêté, cliquez pour reprendre', refus: window.napovoc ? 'Micro refusé : Paramètres Windows, Confidentialité, Microphone' : 'Micro refusé : autorisez-le dans le navigateur, ou écrivez vos ordres', absent: 'Pas de reconnaissance vocale ici : ouvrez le jeu dans Chrome ou Edge, ou écrivez vos ordres', erreur: 'Écoute impossible' + (d ? ' : ' + d : '') }[e];
+  const t = { ecoute: 'Je vous écoute, Sire', pret: 'Cliquez sur le micro ou touche M pour parler', arret: 'Micro arrêté, cliquez pour reprendre', refus: 'Micro refusé : autorisez-le dans le navigateur, ou écrivez vos ordres', absent: 'Pas de reconnaissance vocale ici : ouvrez le jeu dans Chrome ou Edge, ou écrivez vos ordres', erreur: 'Écoute impossible' + (d ? ' : ' + d : '') }[e];
   if (enjeu) { montre(t, e !== 'ecoute'); repond(voix.perdu && e === 'ecoute' ? 'Micro choisi introuvable, j’écoute le micro par défaut' : '', 'mauvais'); } avisMicro();
 });
 function avisMicro() { $('avismicro').textContent = voix.possible ? 'Parlez en français, au casque de préférence : le micro entend aussi les canons.' : 'Ce navigateur ne sait pas écouter. Ouvrez le jeu dans Chrome ou Edge, ou jouez au clavier et à la souris.'; }
@@ -177,9 +177,10 @@ function finit(res) {
   setTimeout(() => enjeu && $('fin').showModal(), 3500);
 }
 $('fin').onclose = quitte;
-function quitte() { enjeu = false; voix.arrete(); metPause(false); metVitesse(1); $('jeu').hidden = true; $('accueil').hidden = false; document.body.classList.add('titre'); document.body.classList.remove('avec-lecon'); rendu.taille(); prepare(); }
+function quitte() { enjeu = false; veille(); voix.arrete(); metPause(false); metVitesse(1); $('jeu').hidden = true; $('accueil').hidden = false; document.body.classList.add('titre'); document.body.classList.remove('avec-lecon'); rendu.taille(); prepare(); }
 function lance(micro) {
-  sons.demarre(); if (micro) voix.demarre(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); $('phrases').replaceChildren(); ligne = null; document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
+  if (micro && memo.lit('voixlocale') && voix.SR?.install && voix.surPlace !== 'pret') voix.installe();   // déjà demandée : Chrome la réactive sans la retélécharger
+  sons.demarre(); if (micro) voix.demarre(); veille(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); $('phrases').replaceChildren(); ligne = null; document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
   const n = b.napoleon(); Object.assign(rendu.but, { x: n.x, z: n.z - 48, d: 74, h: .36, cap: 0 }); montre(micro ? 'Autorisez le micro si le navigateur le demande' : 'Cliquez sur le micro ou touche M pour parler', true); repond(SCENARIOS[nom].consigne ?? 'Suivez les exercices, à votre rythme'); idees(); cartes(true); lecon();
 }
 $('jouer').onclick = () => lance(true); $('sansmicro').onclick = () => lance(false);
@@ -188,7 +189,7 @@ $('jouer').onclick = () => lance(true); $('sansmicro').onclick = () => lance(fal
 let avantParam = null, silence = 0;
 function parametres() {
   if ($('parametres').open) return; avantParam = { pause, ecoute: voix.voulu }; if (enjeu) metPause(true); clearTimeout(attente);
-  $('ptexte').textContent = ''; suitParametres(voix.actif ? 'ecoute' : 'pret'); $('parametres').showModal(); $('parametres').scrollTop = 0;
+  $('ptexte').textContent = ''; $('parametres').showModal(); suitParametres(voix.actif ? 'ecoute' : 'pret'); $('parametres').scrollTop = 0;
 }
 $('parametres').onclose = () => { if (voix.voulu && !(avantParam.ecoute && enjeu)) voix.arrete(); if (enjeu) metPause(avantParam.pause); };
 async function listeMicros() {
@@ -198,11 +199,17 @@ async function listeMicros() {
   return nomme.length;
 }
 async function suitParametres(e, d) {
+  if (!$('parametres').open) return;
   silence = 0; const t = $('testmicro'); t.textContent = e === 'ecoute' ? 'Arrêter le test' : 'Tester le micro'; t.hidden = !voix.possible;
   if (e === 'refus') $('ptexte').textContent = 'Accès au micro refusé'; else if (e === 'erreur') $('ptexte').textContent = 'Écoute impossible' + (d ? ' : ' + d : ''); else if (e === 'ecoute') $('ptexte').textContent = voix.perdu ? 'Micro choisi introuvable, j’écoute le micro par défaut. Parlez.' : 'Parlez : le texte entendu s’affiche ici.'; else if (e === 'pret') $('ptexte').textContent = '';
-  const n = await listeMicros();
+  horsLigne(); const n = await listeMicros();
   $('pnote').textContent = !voix.possible ? 'Ce navigateur ne sait pas reconnaître la voix. Ouvrez le jeu dans Chrome ou Edge.' : voix.suitMicro === false && voix.micro ? 'Attention : ce navigateur reconnaît la voix avec le micro par défaut du système, pas avec celui choisi ici. Mettez Chrome ou Edge à jour, ou changez le micro par défaut de Windows.' : !n ? 'Lancez le test et autorisez le micro pour voir la liste des appareils.' : '';
 }
+async function horsLigne() {
+  const e = await voix.verifie(); $('horsligne').hidden = !voix.possible; $('linstalle').hidden = e === 'pret' || e === 'absent'; $('linstalle').disabled = e === 'telechargement'; $('linstalle').textContent = e === 'telechargement' ? 'Téléchargement…' : 'Télécharger la voix';
+  $('letat').textContent = e === 'pret' ? (voix.sansLocal ? 'Installée, mais le navigateur ne parvient pas à l’utiliser : la voix passe par son service en ligne.' : 'Installée : votre voix est reconnue sur cet appareil.') : e === 'absent' ? 'Non proposée par ce navigateur. Sans Internet, écrivez vos ordres ou utilisez la souris.' : 'Chrome reconnaîtra votre voix sur cet appareil, sans envoyer le son en ligne.';
+}
+$('linstalle').onclick = async () => { const p = voix.installe(); horsLigne(); const ok = await p; if (ok) memo.ecrit('voixlocale', 'oui'); await horsLigne(); if (!ok) $('letat').textContent = 'Le téléchargement n’a pas abouti. Réessayez plus tard.'; };
 $('bparam').onclick = $('aparam').onclick = parametres;
 $('testmicro').onclick = () => { if (voix.voulu) voix.arrete(); else voix.demarre(); };
 $('choixmicro').onchange = e => { memo.ecrit('micro', e.target.value); voix.choisit(e.target.value); if (!voix.voulu) suitParametres('pret'); };
@@ -230,6 +237,15 @@ function dessineOndes(dt) {
 }
 { let t = performance.now(); (function f(n) { requestAnimationFrame(f); dessineOndes(Math.min(.1, (n - t) / 1000)); t = n; })(t); }
 
+// ------------------------------------------------------------------ application installable (PWA)
+if (!window.__test || window.__sw) navigator.serviceWorker?.register('sw.js').catch(e => console.warn('hors ligne indisponible', e));
+let invite = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; $('installer').hidden = false; });
+$('installer').onclick = async () => { const i = invite; invite = null; $('installer').hidden = true; i.prompt(); if ((await i.userChoice).outcome === 'accepted') navigator.storage?.persist?.(); };
+addEventListener('appinstalled', () => { $('installer').hidden = true; });
+/** On commande à la voix, sans toucher l'appareil : l'écran ne doit pas s'éteindre pendant la bataille. */
+let verrou = null; async function veille() { if (!enjeu) { verrou?.release().catch(() => {}); verrou = null; } else if (document.visibilityState === 'visible' && !(verrou && !verrou.released)) try { verrou = await navigator.wakeLock?.request('screen'); } catch { /* batterie faible */ } }
+document.addEventListener('visibilitychange', veille);
+
 // ------------------------------------------------------------------ boucle
 function place(x, z) { const v = rendu.vue, cx = rendu.cam.position.x, cz = rendu.cam.position.z, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), l = (dx * Math.cos(v.cap) - dz * Math.sin(v.cap)) / (d + 1); return [Math.min(1, 26 / (d + 12)), Math.max(-.85, Math.min(.85, l)), d]; }
 let t0 = performance.now(), mes = 0, nIm = 0, somme = 0, tourn = 0;
@@ -246,5 +262,5 @@ function boucle(t) {
 }
 { const v = memo.lit('vol'); if (v) $('vol').value = v; sons.volume(+$('vol').value); }
 choisit('manoeuvre'); avisMicro(); setTimeout(avisMicro, 1500);
-rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu ne peut pas être ouvert directement comme un fichier : installez l’application, ou lancez « node serveur.mjs ».' : 'Rechargez la page. Détail : ' + e.message; });
+rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu ne peut pas être ouvert directement comme un fichier : lancez « node serveur.mjs ».' : 'Rechargez la page. Détail : ' + e.message; });
 window.__jeu = { get b() { return b; }, rendu, voix, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };

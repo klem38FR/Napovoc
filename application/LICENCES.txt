@@ -1,8 +1,0 @@
-Napovoc utilise :
-- three.js, licence MIT, https://threejs.org
-- Electron, licence MIT, https://www.electronjs.org
-- sherpa-onnx, licence Apache-2.0, https://github.com/k2-fsa/sherpa-onnx
-- Modèle vocal sherpa-onnx-streaming-zipformer-fr-2023-04-14, licence Apache-2.0,
-  https://huggingface.co/shaojieli/sherpa-onnx-streaming-zipformer-fr-2023-04-14
-- Polices Bodoni Moda et Instrument Sans, licence SIL Open Font License 1.1
-- Ordres parlés de l'essai automatique : voix de synthèse Piper fr_FR-siwis-medium, https://github.com/rhasspy/piper

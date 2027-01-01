@@ -1,24 +1,33 @@
 // Écoute du micro en français. Le micro choisi est ouvert une seule fois et sert à la fois
 //  - au niveau sonore affiché par le logo ;
-//  - à la reconnaissance : moteur hors ligne de l'application (application/ecoute.cjs), sinon API Web Speech du navigateur.
-// Les deux moteurs donnent des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
+//  - à la reconnaissance (API Web Speech du navigateur), sur l'ordinateur si la voix française y est installée, sinon par son service en ligne.
+// La reconnaissance donne des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
 const LEXIQUE = ['infanterie', 'cavalerie', 'artillerie', 'en carré', 'en ligne', 'en colonne', 'en tirailleurs', 'chargez', 'tirez', 'contournez', 'retraite', 'avancez', 'halte', 'feu', 'cessez le feu', 'ralliement', 'la garde', 'cuirassiers', 'hussards', 'voltigeurs', 'ennemie', 'le moulin', 'la colline', "vive l'Empereur"];
+const FRANCAIS = { langs: ['fr-FR'], processLocally: true };
 
 export class Voix {
   /** surTexte({texte, variantes, final}), surEtat(etat, detail) ; etat : pret, ecoute, arret, refus, absent, erreur */
   constructor(surTexte, surEtat) {
     this.surTexte = surTexte; this.surEtat = surEtat; this.voulu = false; this.actif = false; this.micro = '';
-    this.SR = window.SpeechRecognition || window.webkitSpeechRecognition; this.local = !!window.napovoc;
+    this.SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     /** Le navigateur sait-il écouter le micro choisi ? null tant qu'on n'a pas essayé (Chrome et Edge 135, Firefox 160). */
-    this.suitMicro = this.local || null;
-    if (!this.local) return;
-    addEventListener('message', e => {
-      if (e.source !== window || e.data !== 'napovoc:port') return; this.port = e.ports[0];
-      this.port.onmessage = ({ data: m }) => { if (m.erreur) this.echoue('erreur', m.erreur); else if (this.voulu) this.recoit(m.texte, [m.texte], m.final); }; this.port.start();
-    });
-    window.napovoc.connecte();
+    this.suitMicro = null;
+    /** Voix française sur l'ordinateur (Chrome et Edge 139) : absent, telechargeable, telechargement, pret. */
+    this.surPlace = 'absent';
   }
-  get possible() { return this.local || !!this.SR; }
+  get possible() { return !!this.SR; }
+  async verifie() {
+    let e; try { e = await this.SR?.available?.(FRANCAIS); } catch { /* non géré */ }
+    if (this.surPlace !== 'telechargement') this.surPlace = { available: 'pret', downloadable: 'telechargeable', downloading: 'telechargement' }[e] ?? 'absent';
+    return this.surPlace;
+  }
+  /** À appeler directement depuis un clic. Renvoie vrai si la voix est installée. */
+  async installe() {
+    this.surPlace = 'telechargement'; let ok = false;
+    try { ok = await this.SR.install(FRANCAIS); } catch { /* refusé */ }
+    this.surPlace = ok ? 'pret' : 'telechargeable'; if (ok) { this.sansLocal = false; if (this.voulu) this.rec?.abort(); }   // l'écoute reprend aussitôt, sur place
+    return ok;
+  }
   recoit(texte, variantes, final) { if (texte?.trim()) this.surTexte({ texte: texte.trim(), variantes, final }); }
   echoue(etat, detail) { this.voulu = this.actif = false; this.rec?.abort(); this.ferme(); this.surEtat(etat, detail); }
 
@@ -42,22 +51,17 @@ export class Voix {
       if (perime()) return;
       if (e.name === 'NotAllowedError') { this.echoue('refus'); return; }
       if (e.name === 'NotFoundError') { this.echoue('erreur', 'aucun micro détecté'); return; }
-      if (this.local) { this.echoue('erreur', e.message); return; }   // le navigateur peut encore écouter sans nous
+      // autre panne : le navigateur peut encore écouter sans nous
     }
     if (perime()) { flux?.getTracks().forEach(t => t.stop()); return; }
-    try { if (flux) await this.ouvre(flux); } catch (e) { if (perime()) return; if (this.local) { this.echoue('erreur', e.message); return; } }
-    if (perime()) return;
-    if (this.local) { this.actif = true; this.surEtat('ecoute'); } else this.lance();
+    try { if (flux) this.ouvre(flux); } catch { /* pas de niveau sonore, mais l'écoute reste possible */ }
+    await this.verifie(); if (!perime()) this.lance();
   }
-  async ouvre(flux) {
+  ouvre(flux) {
     this.ferme(); this.flux = flux; this.piste = flux.getAudioTracks()[0];
     this.piste.onended = () => this.echoue('arret');
     const c = this.ctx = new AudioContext(), source = c.createMediaStreamSource(flux); c.resume();
     const a = this.analyse = c.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = .55; source.connect(a); this.onde = new Float32Array(a.fftSize); this.raies = new Uint8Array(a.frequencyBinCount);
-    if (!this.local) return;
-    await c.audioWorklet.addModule(new URL('./micro.js', import.meta.url)); if (this.ctx !== c) return;
-    const n = new AudioWorkletNode(c, 'micro', { numberOfOutputs: 0 }), taux = c.sampleRate; source.connect(n); this.port?.postMessage({ debut: true });
-    n.port.onmessage = ({ data }) => { if (this.ctx === c) this.port?.postMessage({ son: data, taux }); };
   }
   ferme() { if (this.piste) this.piste.onended = null; this.flux?.getTracks().forEach(t => t.stop()); this.ctx?.close(); this.flux = this.piste = this.ctx = this.analyse = null; }
 
@@ -73,18 +77,20 @@ export class Voix {
 
   lance() {
     if (this.rec) return; const r = this.rec = new this.SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
-    if (!this.sansPhrases && 'phrases' in r && window.SpeechRecognitionPhrase) try { r.phrases = LEXIQUE.map(p => new window.SpeechRecognitionPhrase(p, 4)); } catch { /* non géré */ }
+    const local = this.surPlace === 'pret' && !this.sansLocal;
+    if (local) { r.processLocally = true; if (!this.sansPhrases && window.SpeechRecognitionPhrase) try { r.phrases = LEXIQUE.map(p => new window.SpeechRecognitionPhrase(p, 4)); } catch { /* non géré */ } }
     let avecPiste = false;
     r.onstart = () => { this.actif = true; this.debut = performance.now(); this.surEtat('ecoute'); };
     r.onresult = e => { if (this.rec !== r || !this.voulu) return; for (let i = e.resultIndex; i < e.results.length; i++) { const q = e.results[i]; this.recoit(q[0].transcript, Array.from(q, a => a.transcript), q.isFinal); } };
     r.onerror = e => {
       if (this.rec !== r) return;
       if (e.error === 'phrases-not-supported') this.sansPhrases = true;
+      else if (local && ['service-not-allowed', 'language-not-supported', 'network'].includes(e.error)) this.sansLocal = true;   // nouvel essai en ligne
       else if (avecPiste && ['audio-capture', 'service-not-allowed', 'language-not-supported'].includes(e.error)) { this.sansPiste = true; this.suitMicro = false; }   // nouvel essai sur le micro par défaut
       else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') this.echoue('refus', e.error);
       else if (e.error === 'audio-capture') this.echoue('erreur', 'aucun micro détecté');
       else if (e.error === 'language-not-supported') this.echoue('erreur', 'le français n’est pas géré par ce navigateur');
-      else if (e.error === 'network') { this.reseau = (this.reseau ?? 0) + 1; if (this.reseau > 2) { this.reseau = 0; this.echoue('erreur', 'le service vocal du navigateur est injoignable'); } }
+      else if (e.error === 'network') { this.reseau = (this.reseau ?? 0) + 1; if (this.reseau > 2) { this.reseau = 0; this.echoue('erreur', navigator.onLine ? 'le service vocal du navigateur est injoignable' : 'pas d’Internet. Installez la voix hors ligne dans les paramètres, ou écrivez vos ordres'); } }
     };
     r.onend = () => { if (this.rec !== r) return; this.rec = null; this.actif = false; if (this.voulu) setTimeout(() => this.voulu && this.lance(), performance.now() - (this.debut ?? 0) < 900 ? 700 : 60); };
     try {

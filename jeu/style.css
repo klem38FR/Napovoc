@@ -81,3 +81,5 @@ dialog h2{font-size:34px;margin-bottom:14px}dialog .fort{color:#fff;margin-top:1
 @media(max-width:560px){.avec-lecon #transcription{top:250px}#saisie{display:none}#haut{gap:8px;padding-inline:10px}#accueil{background:#10332af2}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-height:520px){#transcription{display:none}}
+#installer{align-self:start;border:2px solid var(--or);color:var(--or);font-weight:600;padding:10px 18px;min-height:44px}#installer:hover{background:var(--vert2)}
+#horsligne>div{flex:1 1 260px}#letat{font-weight:400;font-size:14.5px}#linstalle{background:var(--vert);color:#fff;padding:10px 16px;min-height:44px}#linstalle:hover{background:var(--vert2)}#linstalle:disabled{opacity:.6}
