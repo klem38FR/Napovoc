@@ -31,7 +31,7 @@ On nomme une unité, puis on donne l'ordre, en une ou deux phrases :
 | « … puis … » | enchaîne deux ordres |
 | « Pause », « reprenez », « vue d'ensemble », « montrez cavalerie 1 », « aide » | jeu et caméra |
 
-**Paramètres** : choix et test du micro, volume, transcription. Les raies autour du micro suivent le son reçu, et la transcription montre chaque phrase entendue avec l'ordre compris.
+**Paramètres** : choix et test du micro, volume du jeu et de la musique, transcription. Les raies autour du micro suivent le son reçu, et la transcription montre chaque phrase entendue avec l'ordre compris.
 Dans le navigateur, la reconnaissance suit le micro choisi avec Chrome et Edge 135 ou plus récents ([compatibilité](https://caniuse.com/mdn-api_speechrecognition_start_audiotrack)) ; sinon, elle écoute le micro par défaut et le jeu le signale.
 
 Touche `M` : micro. `F11` : plein écran. On peut aussi écrire les ordres ou utiliser la souris. Un casque évite que le micro entende les canons.
@@ -53,6 +53,8 @@ npm test                        # ordres, réserve hors connexion, batailles sim
 ## Histoire et limites
 
 Les batailles sont imaginaires et les valeurs de combat sont des valeurs de jeu. Les uniformes s'inspirent de [cette page sur la Grande Armée](https://en.wikipedia.org/wiki/Uniforms_of_La_Grande_Arm%C3%A9e) et de [celle-ci sur l'infanterie autrichienne](https://www.wtj.com/games/republique/uniforms/infoto_at_line-inf.htm), la cadence du canon de [napoleon.org](https://www.napoleon.org/histoire-des-2-empires/articles/des-armes-et-de-la-poudre/) ; ils sont simplifiés.
+
+Musique : *La Chanson de l'oignon*, air traditionnel français, notes relevées sur [flutetunes.com](https://www.flutetunes.com/tunes.php?id=2010). L'arrangement est propre au jeu et joué par synthèse dans `jeu/js/musique.js`, sans reprendre aucun enregistrement.
 
 Licences des composants : three.js (`jeu/vendor/LICENSE`), polices (`jeu/polices/`).
 

@@ -1,6 +1,7 @@
 // Ambiance sonore entièrement synthétisée (aucun fichier audio).
+import { composeMusique } from './musique.js';
 export class Sons {
-  constructor() { this.vol = .7; this.pret = false; this.dernier = {}; }
+  constructor() { this.vol = .7; this.volMus = .5; this.joue = false; this.pret = false; this.dernier = {}; }
   demarre() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -10,10 +11,18 @@ export class Sons {
     // réverbération de plaine
     const ir = C.createBuffer(2, C.sampleRate * 2.2, C.sampleRate); for (const k of [0, 1]) { const q = ir.getChannelData(k); for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length) ** 3.5; }
     this.echo = C.createConvolver(); this.echo.buffer = ir; const g = C.createGain(); g.gain.value = .3; this.echo.connect(g).connect(this.duck);
-    const v = C.createBufferSource(); v.buffer = n; v.loop = true; const f = C.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 320; f.Q.value = .4; const gv = C.createGain(); gv.gain.value = .018; v.connect(f).connect(gv).connect(this.duck); v.start();
+    const gm = this.gmus = C.createGain(), em = C.createGain(); gm.gain.value = 0; em.gain.value = .35; gm.connect(this.duck); gm.connect(em).connect(this.echo);
     this.pret = true;
   }
   volume(v) { this.vol = v; if (this.maitre) this.maitre.gain.value = v; }
+  volumeMusique(v) { this.volMus = v; this.regleMusique(); }
+  regleMusique() { if (this.gmus) this.gmus.gain.setTargetAtTime(this.joue && !document.hidden ? this.volMus * .9 : 0, this.ctx.currentTime, .25); }
+  /** Lance ou arrête la musique ; elle repart du début à chaque bataille. */
+  async musique(oui) {
+    this.joue = oui; this.regleMusique(); const C = this.ctx; if (!C) return;
+    if (!oui) { const s = this.source; this.source = null; s?.stop(C.currentTime + 1.5); return; }
+    try { this.morceau ??= composeMusique(C); const m = await this.morceau; if (!this.joue || this.source) return; const s = this.source = C.createBufferSource(); s.buffer = m; s.loop = true; s.connect(this.gmus); s.start(); } catch (e) { this.morceau = null; console.warn('musique', e); }
+  }
   /** Baisse la bataille pendant que le joueur parle. */
   baisse(oui) { if (this.pret) this.duck.gain.setTargetAtTime(oui ? .22 : 1, this.ctx.currentTime, oui ? .05 : .35); }
   limite(k, n, t = .12) { const m = this.ctx.currentTime, l = (this.dernier[k] ??= []); while (l.length && m - l[0] > t) l.shift(); if (l.length >= n) return true; l.push(m); return false; }
@@ -35,9 +44,9 @@ export class Sons {
   grave(f0, f1, dur, g, d) { const C = this.ctx, t = C.currentTime + d / 340 * .6, o = C.createOscillator(), a = C.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .5); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(a).connect(this.duck); o.start(t); o.stop(t + dur); }
   foule(g, dur) { if (!this.pret || this.limite('h', 2, 1.2)) return; for (const [f, q, k] of [[520, 5, 1], [880, 6, .7], [1500, 5, .3]]) { const C = this.ctx, t = C.currentTime, s = C.createBufferSource(); s.buffer = this.bruit; s.loop = true; const b = C.createBiquadFilter(), a = C.createGain(); b.type = 'bandpass'; b.Q.value = q; b.frequency.setValueAtTime(f * .8, t); b.frequency.linearRampToValueAtTime(f * 1.1, t + dur * .4); b.frequency.linearRampToValueAtTime(f * .75, t + dur); a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(g * k * .6, t + .2); a.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(b).connect(a).connect(this.echo); a.connect(this.duck); s.start(t); s.stop(t + dur + .1); } }
   caisse(t, g) { const C = this.ctx, s = C.createBufferSource(), f = C.createBiquadFilter(), a = C.createGain(); s.buffer = this.bruit; f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = .6; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(.0001, t + .09); s.connect(f).connect(a).connect(this.duck); s.start(t, Math.random()); s.stop(t + .12); const o = C.createOscillator(), b = C.createGain(); o.frequency.value = 185; b.gain.setValueAtTime(g * .8, t); b.gain.exponentialRampToValueAtTime(.0001, t + .07); o.connect(b).connect(this.duck); o.start(t); o.stop(t + .09); }
-  /** Batterie de marche tant que des troupes avancent. */
+  /** Batterie de marche tant que des troupes avancent ; la musique a déjà ses tambours. */
   tambours(actif) {
-    if (!this.pret) return; const t = this.ctx.currentTime; if (!actif) { this.tt = 0; return; } if (!this.tt) this.tt = t + .05; const M = [1, 0, .5, .5, 1, 0, .6, 0, 1, .4, .5, .5, 1, .5, .7, .5]; this.ti ??= 0;
+    if (!this.pret) return; const t = this.ctx.currentTime; if (!actif || (this.source && this.volMus > 0)) { this.tt = 0; return; } if (!this.tt) this.tt = t + .05; const M = [1, 0, .5, .5, 1, 0, .6, 0, 1, .4, .5, .5, 1, .5, .7, .5]; this.ti ??= 0;
     while (this.tt < t + .25) { const g = M[this.ti++ % 16]; if (g) this.caisse(this.tt, g * .07); this.tt += .145; }
   }
   /** Sonnerie brève selon l'ordre donné. */

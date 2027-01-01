@@ -157,7 +157,7 @@ function deplace(dt) { const v = rendu.but, k = v.d * 1.1 * dt + 6 * dt, c = Mat
 
 const bascule = () => { sons.demarre(); voix.voulu ? voix.arrete() : voix.demarre(); };
 $('micro').onclick = bascule; $('saisie').onsubmit = e => { e.preventDefault(); const t = $('texte').value.trim(); if (t) dicte(t); $('texte').value = ''; };
-$('bpause').onclick = () => metPause(!pause); $('bvite').onclick = () => metVitesse(vitesse === 1 ? 2 : vitesse === 2 ? 4 : 1); $('baide').onclick = aide; $('bsortie').onclick = quitte; $('vol').oninput = e => { sons.volume(+e.target.value); memo.ecrit('vol', e.target.value); };
+$('bpause').onclick = () => metPause(!pause); $('bvite').onclick = () => metVitesse(vitesse === 1 ? 2 : vitesse === 2 ? 4 : 1); $('baide').onclick = aide; $('bsortie').onclick = quitte; $('vol').oninput = e => { sons.volume(+e.target.value); memo.ecrit('vol', e.target.value); }; $('volmus').oninput = e => { sons.volumeMusique(+e.target.value); memo.ecrit('musique', e.target.value); }; document.addEventListener('visibilitychange', () => sons.regleMusique());
 
 // ------------------------------------------------------------------ aide, leçon, fin
 const AIDES = [['Désigner', '« Infanterie 1 » ou « i 1 », « cavalerie 2 » ou « c 2 », « artillerie 1 » ou « a 1 », « artillerie 1 et 2 », « la garde », « les cuirassiers », « toute l’infanterie », « tout le monde ».'], ['Former', '« En ligne » pour le feu, « en colonne » pour la marche, « en carré » contre la cavalerie, « en tirailleurs » pour offrir moins de prise.'], ['Attaquer', '« Attaquez », « chargez », « baïonnette au canon », « contournez par la gauche ».'], ['Tirer', '« Tirez », « feu » pour une salve, « attendez mon ordre », « cessez le feu ».'], ['Bouger', '« En avant », « à droite », « reculez », « halte », « retraite », « demi-tour », « pivotez à gauche ».'], ['Lieux', '« Allez au village », « à la colline », « au bois », « au moulin », « à la ferme ».'], ['Viser', 'Ajoutez « ennemie » : « chargez l’artillerie ennemie », « tirez sur la cavalerie ennemie 2 ».'], ['Enchaîner', '« Infanterie 1 en avant puis en carré ». Plusieurs unités dans la même phrase conviennent aussi.'], ['Soutenir', '« Ralliement » pour les fuyards, « vive l’Empereur » pour le courage, « suivez la cavalerie 1 ».'], ['Jeu', '« Pause », « reprenez », « accélérez le temps », « vue d’ensemble », « montrez cavalerie 1 ».'], ['Souris', 'Clic : choisir. Clic droit : marcher ou attaquer. Glisser : déplacer la vue. Clic droit glissé : tourner. Molette : zoom.'], ['Clavier', 'M : micro. Espace : pause. Entrée : écrire un ordre. Flèches : déplacer la vue.']];
@@ -170,17 +170,17 @@ function lecon() {
 }
 function suiviLecon(dt) { const s = SCENARIOS[nom].etapes; if (!s || etape >= s.length) return; if (s[etape].ok(b, sel)) { etapeT += dt; if (etapeT > .7) { etape++; etapeT = 0; b.recus?.clear(); lecon(); sons.sonnerie(etape >= s.length ? 'fin' : 'ordre'); } } else etapeT = 0; }
 function finit(res) {
-  const g = res === 'victoire', f = b.bilan('fr'), a = b.bilan('at'); sons.sonnerie(g ? 'fin' : 'retraite'); metPause(false);
+  const g = res === 'victoire', f = b.bilan('fr'), a = b.bilan('at'); sons.musique(false); sons.sonnerie(g ? 'fin' : 'retraite'); metPause(false);
   $('fint').textContent = g ? 'Victoire !' : 'La bataille est perdue'; $('finp').textContent = g ? 'L’armée autrichienne quitte le champ de bataille.' : 'L’armée se retire. Les régiments se reformeront, Sire.';
   const r = (c, t = 'td') => { const q = el('tr'); q.append(...c.map(x => el(t, '', x))); return q; }; const meil = b.unites.filter(u => u.camp === 'fr' && u.tues).sort((x, y) => y.tues - x.tues)[0];
   $('fintab').replaceChildren(r(['', 'France', 'Autriche'], 'th'), r(['Engagés', f.total, a.total]), r(['Hors de combat', f.morts, a.morts]), r(['Encore en ligne', f.vifs, a.vifs]), r(['Durée', `${b.t / 60 | 0} min ${Math.round(b.t % 60)} s`, ''])); if (meil) $('finp').textContent += ` ${meil.nom} s’est le mieux battue (${meil.tues} ennemis hors de combat).`;
   setTimeout(() => enjeu && $('fin').showModal(), 3500);
 }
 $('fin').onclose = quitte;
-function quitte() { enjeu = false; veille(); voix.arrete(); metPause(false); metVitesse(1); $('jeu').hidden = true; $('accueil').hidden = false; document.body.classList.add('titre'); document.body.classList.remove('avec-lecon'); rendu.taille(); prepare(); }
+function quitte() { enjeu = false; sons.musique(false); veille(); voix.arrete(); metPause(false); metVitesse(1); $('jeu').hidden = true; $('accueil').hidden = false; document.body.classList.add('titre'); document.body.classList.remove('avec-lecon'); rendu.taille(); prepare(); }
 function lance(micro) {
   if (micro && memo.lit('voixlocale') && voix.SR?.install && voix.surPlace !== 'pret') voix.installe();   // déjà demandée : Chrome la réactive sans la retélécharger
-  sons.demarre(); if (micro) voix.demarre(); veille(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); $('phrases').replaceChildren(); ligne = null; document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
+  sons.demarre(); sons.musique(true); if (micro) voix.demarre(); veille(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); $('phrases').replaceChildren(); ligne = null; document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
   const n = b.napoleon(); Object.assign(rendu.but, { x: n.x, z: n.z - 48, d: 74, h: .36, cap: 0 }); montre(micro ? 'Autorisez le micro si le navigateur le demande' : 'Cliquez sur le micro ou touche M pour parler', true); repond(SCENARIOS[nom].consigne ?? 'Suivez les exercices, à votre rythme'); idees(); cartes(true); lecon();
 }
 $('jouer').onclick = () => lance(true); $('sansmicro').onclick = () => lance(false);
@@ -260,7 +260,7 @@ function boucle(t) {
   // qualité adaptative : mesurée par tranches de 90 images
   if (document.visibilityState === 'visible' && brut < .5) { somme += brut; if (++nIm === 90) { const m = somme / 90; if (m > .030 && rendu.qualite > 0 && !window.__test) rendu.regle(rendu.qualite - 1); nIm = 0; somme = 0; } }
 }
-{ const v = memo.lit('vol'); if (v) $('vol').value = v; sons.volume(+$('vol').value); }
+{ const v = memo.lit('vol'); if (v) $('vol').value = v; sons.volume(+$('vol').value); const m = memo.lit('musique'); if (m) $('volmus').value = m; sons.volumeMusique(+$('volmus').value); }
 choisit('manoeuvre'); avisMicro(); setTimeout(avisMicro, 1500);
 rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu ne peut pas être ouvert directement comme un fichier : lancez « node serveur.mjs ».' : 'Rechargez la page. Détail : ' + e.message; });
-window.__jeu = { get b() { return b; }, rendu, voix, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };
+window.__jeu = { get b() { return b; }, rendu, voix, sons, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };

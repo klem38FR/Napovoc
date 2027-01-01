@@ -2,7 +2,7 @@
 // En ligne, chaque fichier est revérifié auprès du serveur (réponse 304 s'il n'a pas changé) : on joue toujours à la dernière version.
 const RESERVE = 'napovoc', FICHIERS = [
   'index.html', 'style.css', 'manifest.webmanifest', 'icones/192.png', 'icones/512.png', 'icones/masque.png',
-  ...['bataille', 'carte', 'foule', 'ia', 'ordres', 'principal', 'rendu', 'scenarios', 'sons', 'voix'].map(n => `js/${n}.js`),
+  ...['bataille', 'carte', 'foule', 'ia', 'musique', 'ordres', 'principal', 'rendu', 'scenarios', 'sons', 'voix'].map(n => `js/${n}.js`),
   ...['cavalier.glb', 'cavalier.json', 'decor.glb', 'homme.glb', 'homme.json'].map(n => 'modeles/' + n),
   'polices/bodoni-moda.woff2', 'polices/instrument-sans.woff2',
   ...['three.module.min.js', 'three.core.min.js', 'addons/BufferGeometryUtils.js', 'addons/GLTFLoader.js', 'addons/SkeletonUtils.js'].map(n => 'vendor/' + n),
