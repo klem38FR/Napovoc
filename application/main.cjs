@@ -31,7 +31,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionRequestHandler((w, p, r) => r(permis(p, w.getURL())));
   session.defaultSession.setPermissionCheckHandler((w, p, o) => permis(p, o));
   ipcMain.on('connecte', connecte);
-  fen = new BrowserWindow({ ...(arg('essai') ? { width: 640, height: 400 } : { width: 1440, height: 860, minWidth: 900, minHeight: 600 }), backgroundColor: '#10332a', show: !arg('essai'), title: 'Napovoc', icon: path.join(__dirname, 'icone.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, backgroundThrottling: !arg('essai') } });
+  fen = new BrowserWindow({ ...(arg('essai') ? { width: 640, height: 400 } : { width: 1440, height: 860, minWidth: 900, minHeight: 600 }), backgroundColor: '#10332a', title: 'Napovoc', icon: path.join(__dirname, 'icone.png'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), sandbox: true, contextIsolation: true, backgroundThrottling: !arg('essai') } });
   fen.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   fen.webContents.on('will-navigate', (e, u) => { if (!u.startsWith(ORIGINE)) e.preventDefault(); });
   fen.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'F11') { fen.setFullScreen(!fen.isFullScreen()); e.preventDefault(); } });
