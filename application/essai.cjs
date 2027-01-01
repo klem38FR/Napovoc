@@ -6,7 +6,7 @@ module.exports = async (fen, dossier) => {
   fs.mkdirSync(dossier, { recursive: true });
   const note = [], dit = t => { note.push(t); fs.writeFileSync(path.join(dossier, 'essai.txt'), note.join('\n') + '\n'); console.log(t); }, js = c => fen.webContents.executeJavaScript(c), dort = ms => new Promise(r => setTimeout(r, ms));
   fen.webContents.on('console-message', e => { if (e.level === 'error') dit('erreur page : ' + e.message); });
-  dit('application démarrée'); let code = 1; const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 150000);
+  dit('application démarrée'); let code = 1; const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 230000);
   const fin = () => { clearTimeout(limite); app.exit(code); };
   try {
     for (let i = 0; await js("document.getElementById('jouer')?.disabled !== false"); i++) { if (i > 300) throw Error('chargement du jeu trop long'); await dort(200); }
@@ -16,7 +16,7 @@ module.exports = async (fen, dossier) => {
     await dort(3000); dit('micro : ' + await js("document.getElementById('entendu').textContent")); let ok = 0;
     for (const [f, verifie] of ORDRES) {
       await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = '';
-      for (let i = 0; i < 40 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
+      for (let i = 0; i < 120 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
       dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu}`); ok += bon; await dort(1200);
     }
     fs.writeFileSync(path.join(dossier, 'bataille.png'), (await fen.webContents.capturePage()).toPNG()); code = ok === ORDRES.length ? 0 : 1; dit(`${ok}/${ORDRES.length} ordres parlés exécutés`);

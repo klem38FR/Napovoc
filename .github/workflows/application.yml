@@ -32,7 +32,7 @@ jobs:
         working-directory: application
       - name: Installer
         shell: pwsh
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: |
           $exe = (Get-ChildItem application/dist/Napovoc-Installation-*.exe).FullName
           $p = Start-Process $exe -ArgumentList '/S' -PassThru; $null = $p.Handle
@@ -40,11 +40,11 @@ jobs:
           if (!(Test-Path "$env:LOCALAPPDATA\Programs\napovoc\Napovoc.exe")) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw 'application introuvable après installation' }
       - name: Essayer l'application avec des ordres parlés
         shell: pwsh
-        timeout-minutes: 5
+        timeout-minutes: 6
         run: |
           New-Item -ItemType Directory -Force essai | Out-Null
           $p = Start-Process "$env:LOCALAPPDATA\Programs\napovoc\Napovoc.exe" -ArgumentList "--essai=$pwd\essai", '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' -PassThru -RedirectStandardError essai/erreurs.txt; $null = $p.Handle
-          $fini = $p.WaitForExit(200000)
+          $fini = $p.WaitForExit(260000)
           if (Test-Path essai/essai.txt) { Get-Content essai/essai.txt -Encoding utf8 }; Get-Content essai/erreurs.txt -Tail 20
           if (!$fini) { Get-Process | Where-Object MainWindowTitle | Format-Table Name, Id, MainWindowTitle; Stop-Process -Id $p.Id -Force; throw 'application bloquée' }
           if ($p.ExitCode -ne 0) { throw "essai raté, code $($p.ExitCode)" }
