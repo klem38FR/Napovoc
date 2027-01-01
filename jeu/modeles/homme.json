@@ -1,0 +1,195 @@
+{
+ "ips": 30,
+ "clips": {
+  "repos": {
+   "debut": 0,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "marche": {
+   "debut": 90,
+   "n": 32,
+   "boucle": true,
+   "distance": 1.35
+  },
+  "course": {
+   "debut": 122,
+   "n": 22,
+   "boucle": true,
+   "distance": 2.5
+  },
+  "deroute": {
+   "debut": 144,
+   "n": 20,
+   "boucle": true,
+   "distance": 2.7
+  },
+  "croise": {
+   "debut": 164,
+   "n": 60,
+   "boucle": true,
+   "distance": 0
+  },
+  "genou": {
+   "debut": 224,
+   "n": 60,
+   "boucle": true,
+   "distance": 0
+  },
+  "joue": {
+   "debut": 284,
+   "n": 25,
+   "boucle": false,
+   "distance": 0
+  },
+  "feu": {
+   "debut": 309,
+   "n": 19,
+   "boucle": false,
+   "distance": 0
+  },
+  "recharge": {
+   "debut": 328,
+   "n": 169,
+   "boucle": false,
+   "distance": 0
+  },
+  "estoc": {
+   "debut": 497,
+   "n": 39,
+   "boucle": true,
+   "distance": 0
+  },
+  "mort1": {
+   "debut": 536,
+   "n": 34,
+   "boucle": false,
+   "distance": 0
+  },
+  "mort2": {
+   "debut": 570,
+   "n": 37,
+   "boucle": false,
+   "distance": 0
+  },
+  "mort3": {
+   "debut": 607,
+   "n": 25,
+   "boucle": false,
+   "distance": 0
+  },
+  "vivat": {
+   "debut": 632,
+   "n": 60,
+   "boucle": true,
+   "distance": 0
+  },
+  "o_repos": {
+   "debut": 692,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "o_marche": {
+   "debut": 782,
+   "n": 32,
+   "boucle": true,
+   "distance": 1.35
+  },
+  "o_course": {
+   "debut": 814,
+   "n": 22,
+   "boucle": true,
+   "distance": 2.5
+  },
+  "o_feu": {
+   "debut": 836,
+   "n": 61,
+   "boucle": false,
+   "distance": 0
+  },
+  "p_repos": {
+   "debut": 897,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "p_marche": {
+   "debut": 987,
+   "n": 32,
+   "boucle": true,
+   "distance": 1.35
+  },
+  "p_course": {
+   "debut": 1019,
+   "n": 22,
+   "boucle": true,
+   "distance": 2.5
+  },
+  "t_repos": {
+   "debut": 1041,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "t_marche": {
+   "debut": 1131,
+   "n": 32,
+   "boucle": true,
+   "distance": 1.35
+  },
+  "t_course": {
+   "debut": 1163,
+   "n": 22,
+   "boucle": true,
+   "distance": 2.5
+  },
+  "ecouvillon": {
+   "debut": 1185,
+   "n": 108,
+   "boucle": true,
+   "distance": 0
+  },
+  "a_repos": {
+   "debut": 1293,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "boutefeu": {
+   "debut": 1383,
+   "n": 49,
+   "boucle": false,
+   "distance": 0
+  },
+  "b_repos": {
+   "debut": 1432,
+   "n": 90,
+   "boucle": true,
+   "distance": 0
+  },
+  "pousse": {
+   "debut": 1522,
+   "n": 34,
+   "boucle": true,
+   "distance": 1.1
+  }
+ },
+ "unites": [
+  "fusilier",
+  "voltigeur",
+  "garde",
+  "officier",
+  "porte_aigle",
+  "tambour",
+  "artilleur",
+  "pointeur",
+  "a_fusilier",
+  "a_officier",
+  "a_enseigne",
+  "a_tambour",
+  "a_artilleur",
+  "a_pointeur"
+ ]
+}

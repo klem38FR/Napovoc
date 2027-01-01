@@ -1,0 +1,90 @@
+{
+ "ips": 30,
+ "clips": {
+  "repos": {
+   "debut": 0,
+   "n": 120,
+   "boucle": true,
+   "distance": 0
+  },
+  "marche": {
+   "debut": 120,
+   "n": 38,
+   "boucle": true,
+   "distance": 1.7
+  },
+  "trot": {
+   "debut": 158,
+   "n": 22,
+   "boucle": true,
+   "distance": 2.9
+  },
+  "galop": {
+   "debut": 180,
+   "n": 17,
+   "boucle": true,
+   "distance": 5.0
+  },
+  "charge": {
+   "debut": 197,
+   "n": 15,
+   "boucle": true,
+   "distance": 5.4
+  },
+  "melee": {
+   "debut": 212,
+   "n": 45,
+   "boucle": true,
+   "distance": 0
+  },
+  "cabre": {
+   "debut": 257,
+   "n": 37,
+   "boucle": false,
+   "distance": 0
+  },
+  "mort1": {
+   "debut": 294,
+   "n": 43,
+   "boucle": false,
+   "distance": 0
+  },
+  "vivat": {
+   "debut": 337,
+   "n": 54,
+   "boucle": true,
+   "distance": 0
+  },
+  "n_repos": {
+   "debut": 391,
+   "n": 150,
+   "boucle": true,
+   "distance": 0
+  },
+  "n_lunette": {
+   "debut": 541,
+   "n": 120,
+   "boucle": true,
+   "distance": 0
+  },
+  "n_galop": {
+   "debut": 661,
+   "n": 17,
+   "boucle": true,
+   "distance": 5.0
+  },
+  "n_ordre": {
+   "debut": 678,
+   "n": 58,
+   "boucle": false,
+   "distance": 0
+  }
+ },
+ "unites": [
+  "cuirassier",
+  "hussard",
+  "napoleon",
+  "a_cuirassier",
+  "a_hussard"
+ ]
+}

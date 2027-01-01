@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Napovoc</title>
+<meta name="claude:search" content="Napovoc, jeu de guerre napoléonien en 3D commandé à la voix en français. On dirige l'armée française (infanterie, cavalerie, artillerie) contre les Autrichiens en parlant au micro : « infanterie 1 en carré », « cavalerie 2 chargez ». Jeu de stratégie en temps réel dans l'esprit de Total War et Cossacks 2, avec champ de manœuvre, bataille rangée et défense.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path fill='%23101f1a' d='M1 21C5 9 11 5 16 5s11 4 15 16c-5-2-10-3-15-3S6 19 1 21z'/><circle cx='20' cy='14' r='3.4' fill='%23c5222f'/><circle cx='20' cy='14' r='2.2' fill='%23fff'/><circle cx='20' cy='14' r='1.1' fill='%2322356f'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,500;6..96,700&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="titre">
+<canvas id="toile" aria-label="Champ de bataille"></canvas>
+<div id="etiquettes" aria-hidden="true"></div>
+
+<main id="accueil">
+  <h1>Napovoc</h1>
+  <p class="intro">Vous êtes Napoléon. Vos régiments n'obéissent qu'à votre voix.</p>
+  <div id="scenarios" role="radiogroup" aria-label="Choix de la bataille"></div>
+  <div class="regl"><span id="lniv">Adversaire</span><div class="seg" id="niveau" role="radiogroup" aria-labelledby="lniv"><button role="radio" data-v="0">Clément</button><button role="radio" data-v="1" aria-checked="true">Résolu</button><button role="radio" data-v="2">Redoutable</button></div></div>
+  <div class="lancer"><button id="jouer" class="fort" disabled>Chargement…</button><button id="sansmicro" class="lien" disabled>Jouer sans micro</button></div>
+  <p id="avismicro" class="note"></p>
+</main>
+
+<div id="jeu" hidden>
+  <header id="haut">
+    <div class="camp"><b>France</b><span id="nfr"></span></div>
+    <div id="balance" role="img" aria-label="Rapport de forces"><i></i></div>
+    <div class="camp"><span id="nat"></span><b>Autriche</b></div>
+  </header>
+  <nav id="outils"><button id="bpause">Pause</button><button id="bvite">×1</button><button id="baide">Ordres</button><button id="bsortie">Quitter</button><label>Son<input id="vol" type="range" min="0" max="1" step=".05" value=".6"></label></nav>
+  <ol id="journal" aria-live="polite"></ol>
+  <section id="lecon" hidden></section>
+  <canvas id="minicarte" width="340" height="340" aria-label="Carte"></canvas>
+  <footer id="bas">
+    <div id="parole">
+      <button id="micro" aria-label="Micro"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="dit"><p id="entendu"></p><p id="reponse" aria-live="polite"></p></div>
+      <form id="saisie"><input id="texte" autocomplete="off" placeholder="ou écrivez votre ordre" aria-label="Ordre écrit"></form>
+    </div>
+    <div id="idees"></div>
+    <div id="cartes"></div>
+  </footer>
+</div>
+
+<dialog id="aide"><form method="dialog"><h2>Ce que vous pouvez dire</h2><div id="aidec"></div><button class="fort">Revenir à la bataille</button></form></dialog>
+<dialog id="fin"><form method="dialog"><h2 id="fint"></h2><p id="finp"></p><table id="fintab"></table><button class="fort" value="ok">Retour au quartier général</button></form></dialog>
+<script type="module" src="js/principal.js"></script>
+</body>
+</html>
