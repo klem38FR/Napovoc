@@ -16,6 +16,7 @@ mot(['temps normal', 'vitesse normale', 'ralenti(?:ssez|r|s|t)?(?: le temps)?'],
 mot(['(?:vue|vu) d ensemble', 'vue generale', 'montre[zr]?(?: moi)? (?:le champ de bataille|la bataille|tout)', 'prenez de la hauteur'], { t: 'sys', a: 'ensemble' });
 mot(['montre[zr]?(?: moi)?', 'camera(?: sur)?', 'regarde[zr]?', 'voir', 'vue sur', 'suivez du regard'], { t: 'vue' });
 mot(['(?:aide|liste des ordres|quels ordres)'], { t: 'sys', a: 'aide' });
+mot(['parametres?', 'reglages?', 'options'], { t: 'sys', a: 'parametres' });
 mot(['annule[zr]?', 'deselectionne[zr]?', 'personne'], { t: 'sys', a: 'aucun' });
 
 // --- enchaînement

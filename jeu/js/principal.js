@@ -24,20 +24,31 @@ function prepare() { rendu.nettoie(); b = SCENARIOS[nom].creer({ niveau, graine:
 // ------------------------------------------------------------------ voix
 const fait = new Set(); let attente = null;
 const voix = new Voix(recoit, (e, d) => {
+  $('parametres').classList.toggle('ecoute', e === 'ecoute'); suitParametres(e, d);
   const m = $('micro'); m.className = e === 'ecoute' ? 'ecoute' : e === 'absent' || e === 'refus' ? 'coupe' : '';
   const t = { ecoute: 'Je vous écoute, Sire', pret: 'Cliquez sur le micro ou touche M pour parler', arret: 'Micro arrêté, cliquez pour reprendre', refus: window.napovoc ? 'Micro refusé : Paramètres Windows, Confidentialité, Microphone' : 'Micro refusé : autorisez-le dans le navigateur, ou écrivez vos ordres', absent: 'Pas de reconnaissance vocale ici : ouvrez le jeu dans Chrome ou Edge, ou écrivez vos ordres', erreur: 'Écoute impossible' + (d ? ' : ' + d : '') }[e];
-  if (enjeu) { montre(t, e !== 'ecoute'); repond(''); } avisMicro();
+  if (enjeu) { montre(t, e !== 'ecoute'); repond(voix.perdu && e === 'ecoute' ? 'Micro choisi introuvable, j’écoute le micro par défaut' : '', 'mauvais'); } avisMicro();
 });
 function avisMicro() { $('avismicro').textContent = voix.possible ? 'Parlez en français, au casque de préférence : le micro entend aussi les canons.' : 'Ce navigateur ne sait pas écouter. Ouvrez le jeu dans Chrome ou Edge, ou jouez au clavier et à la souris.'; }
 function montre(t, prov) { $('entendu').textContent = t; $('entendu').classList.toggle('provisoire', !!prov); }
-function repond(t, ton = 'bon') { const r = $('reponse'); r.textContent = t; r.className = ton; }
+function repond(t, ton = 'bon') { const r = $('reponse'); r.textContent = t; r.className = ton; if (ligne && t) resultat(t, ton); }
+
+// Transcription : chaque phrase entendue, puis l'ordre compris. « ligne » est la phrase en cours.
+let ligne = null;
+function transcrit(texte, final) {
+  if (!ligne) { ligne = el('li'); ligne.append(el('span'), el('b')); $('phrases').append(ligne); while ($('phrases').children.length > 5) $('phrases').firstChild.remove(); }
+  ligne.firstChild.textContent = `«\u00a0${texte}\u00a0»`; ligne.classList.toggle('provisoire', !final);
+}
+function resultat(t, ton) { ligne.lastChild.textContent = t; ligne.classList.remove('bon', 'mauvais'); ligne.classList.add(ton); }
+function finPhrase() { if (ligne && !ligne.lastChild.textContent) resultat('Compris', 'bon'); ligne = null; }
 
 function recoit({ texte, variantes, final }) {
+  if ($('parametres').open) { $('ptexte').textContent = `«\u00a0${texte}\u00a0»`; return; }   // essai du micro : rien n'est exécuté
   if (!enjeu) return;
-  sons.baisse(true); clearTimeout(recoit.d); recoit.d = setTimeout(() => sons.baisse(false), 900);
+  transcrit(texte, final); sons.baisse(true); clearTimeout(recoit.d); recoit.d = setTimeout(() => sons.baisse(false), 900);
   montre('« ' + texte + ' »', !final); clearTimeout(attente);
   const r = meilleure(variantes);
-  if (final) { applique(r, true); fait.clear(); return; }
+  if (final) { applique(r, true); fait.clear(); finPhrase(); return; }
   // n'attend pas la fin de phrase si l'ordre provisoire est complet et stable
   if (complet(r)) attente = setTimeout(() => applique(r, false), 480);
 }
@@ -58,9 +69,9 @@ function ordonne(r) {
   else if (r.cmds.some(c => c.sel) && !R.vue) repond(sel.length ? `${sel.length > 3 ? sel.length + ' unités' : sel.map(u => u.nom).join(', ')} : à vos ordres !` : '');
   if (bon.length && mal) repond(bon[0].texte + '  ' + mal.texte); cartes(true);
 }
-function dicte(t) { montre('« ' + t + ' »'); fait.clear(); applique(comprends(t), true); fait.clear(); }
+function dicte(t) { clearTimeout(attente); ligne = null; montre('« ' + t + ' »'); transcrit(t, true); fait.clear(); applique(comprends(t), true); fait.clear(); finPhrase(); }
 function systeme(s) {
-  if (s === 'pause') metPause(true); else if (s === 'reprise') metPause(false); else if (s === 'vite') metVitesse(2); else if (s === 'normal') metVitesse(1); else if (s === 'aide') aide();
+  if (s === 'pause') metPause(true); else if (s === 'reprise') metPause(false); else if (s === 'vite') metVitesse(2); else if (s === 'normal') metVitesse(1); else if (s === 'aide') aide(); else if (s === 'parametres') parametres();
   else if (s === 'aucun') selectionne([]); else if (s === 'ensemble') Object.assign(rendu.but, { x: 0, z: 20, d: 300, h: .8, cap: 0 });
 }
 function metPause(v) { pause = v; document.body.classList.toggle('pause', v); $('bpause').textContent = v ? 'Reprendre' : 'Pause'; if (v) repond('Bataille en pause : vous pouvez encore donner des ordres'); else if (enjeu) repond('La bataille reprend'); }
@@ -144,7 +155,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => touches.delete(DEP[e.code])); addEventListener('blur', () => touches.clear()); addEventListener('resize', () => rendu.taille());
 function deplace(dt) { const v = rendu.but, k = v.d * 1.1 * dt + 6 * dt, c = Math.cos(v.cap), s = Math.sin(v.cap); let x = 0, z = 0; if (touches.has('h')) z--; if (touches.has('b')) z++; if (touches.has('g')) x--; if (touches.has('d')) x++; if (touches.has('tg')) v.cap += dt * 1.3; if (touches.has('td')) v.cap -= dt * 1.3; v.x += (x * c + z * s) * k; v.z += (-x * s + z * c) * k; }
 
-const bascule = () => { sons.demarre(); voix.actif || voix.voulu ? voix.arrete() : voix.demarre(); };
+const bascule = () => { sons.demarre(); voix.voulu ? voix.arrete() : voix.demarre(); };
 $('micro').onclick = bascule; $('saisie').onsubmit = e => { e.preventDefault(); const t = $('texte').value.trim(); if (t) dicte(t); $('texte').value = ''; };
 $('bpause').onclick = () => metPause(!pause); $('bvite').onclick = () => metVitesse(vitesse === 1 ? 2 : vitesse === 2 ? 4 : 1); $('baide').onclick = aide; $('bsortie').onclick = quitte; $('vol').oninput = e => { sons.volume(+e.target.value); memo.ecrit('vol', e.target.value); };
 
@@ -168,10 +179,56 @@ function finit(res) {
 $('fin').onclose = quitte;
 function quitte() { enjeu = false; voix.arrete(); metPause(false); metVitesse(1); $('jeu').hidden = true; $('accueil').hidden = false; document.body.classList.add('titre'); document.body.classList.remove('avec-lecon'); rendu.taille(); prepare(); }
 function lance(micro) {
-  sons.demarre(); if (micro) voix.demarre(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
+  sons.demarre(); if (micro) voix.demarre(); prepare(); enjeu = true; etape = 0; vue.clear(); $('cartes').replaceChildren(); $('etiquettes').replaceChildren(); $('journal').replaceChildren(); $('phrases').replaceChildren(); ligne = null; document.body.classList.remove('titre'); rendu.taille(); $('accueil').hidden = true; $('jeu').hidden = false; $('idees').dataset.t = '';
   const n = b.napoleon(); Object.assign(rendu.but, { x: n.x, z: n.z - 48, d: 74, h: .36, cap: 0 }); montre(micro ? 'Autorisez le micro si le navigateur le demande' : 'Cliquez sur le micro ou touche M pour parler', true); repond(SCENARIOS[nom].consigne ?? 'Suivez les exercices, à votre rythme'); idees(); cartes(true); lecon();
 }
 $('jouer').onclick = () => lance(true); $('sansmicro').onclick = () => lance(false);
+
+// ------------------------------------------------------------------ paramètres et logo du micro
+let avantParam = null, silence = 0;
+function parametres() {
+  if ($('parametres').open) return; avantParam = { pause, ecoute: voix.voulu }; if (enjeu) metPause(true); clearTimeout(attente);
+  $('ptexte').textContent = ''; suitParametres(voix.actif ? 'ecoute' : 'pret'); $('parametres').showModal(); $('parametres').scrollTop = 0;
+}
+$('parametres').onclose = () => { if (voix.voulu && !(avantParam.ecoute && enjeu)) voix.arrete(); if (enjeu) metPause(avantParam.pause); };
+async function listeMicros() {
+  const l = await voix.micros(), c = $('choixmicro'), nomme = l.filter(m => m.nom), o = (v, t) => { const q = el('option', '', t); q.value = v; return q; };
+  c.replaceChildren(o('', 'Micro par défaut du système'), ...nomme.map(m => o(m.id, m.nom)));
+  if (voix.micro && !nomme.some(m => m.id === voix.micro)) c.append(o(voix.micro, nomme.length ? 'Micro choisi, débranché' : 'Micro choisi précédemment')); c.value = voix.micro;
+  return nomme.length;
+}
+async function suitParametres(e, d) {
+  silence = 0; const t = $('testmicro'); t.textContent = e === 'ecoute' ? 'Arrêter le test' : 'Tester le micro'; t.hidden = !voix.possible;
+  if (e === 'refus') $('ptexte').textContent = 'Accès au micro refusé'; else if (e === 'erreur') $('ptexte').textContent = 'Écoute impossible' + (d ? ' : ' + d : ''); else if (e === 'ecoute') $('ptexte').textContent = voix.perdu ? 'Micro choisi introuvable, j’écoute le micro par défaut. Parlez.' : 'Parlez : le texte entendu s’affiche ici.'; else if (e === 'pret') $('ptexte').textContent = '';
+  const n = await listeMicros();
+  $('pnote').textContent = !voix.possible ? 'Ce navigateur ne sait pas reconnaître la voix. Ouvrez le jeu dans Chrome ou Edge.' : voix.suitMicro === false && voix.micro ? 'Attention : ce navigateur reconnaît la voix avec le micro par défaut du système, pas avec celui choisi ici. Mettez Chrome ou Edge à jour, ou changez le micro par défaut de Windows.' : !n ? 'Lancez le test et autorisez le micro pour voir la liste des appareils.' : '';
+}
+$('bparam').onclick = $('aparam').onclick = parametres;
+$('testmicro').onclick = () => { if (voix.voulu) voix.arrete(); else voix.demarre(); };
+$('choixmicro').onchange = e => { memo.ecrit('micro', e.target.value); voix.choisit(e.target.value); if (!voix.voulu) suitParametres('pret'); };
+navigator.mediaDevices?.addEventListener?.('devicechange', listeMicros);
+voix.micro = memo.lit('micro') ?? '';
+function montreTranscription(v) { $('transcription').hidden = !v; $('voirtexte').checked = v; }
+montreTranscription(memo.lit('transcription') !== 'non'); $('voirtexte').onchange = e => { montreTranscription(e.target.checked); memo.ecrit('transcription', e.target.checked ? 'oui' : 'non'); };
+
+/** Couronne de raies autour du micro : leur longueur suit le son reçu, bande par bande. */
+const RAIES = 20, ondes = [...document.querySelectorAll('.ondes')].map(c => ({ c, x: c.getContext('2d'), v: new Float32Array(RAIES) }));
+function dessineOndes(dt) {
+  const m = voix.mesure(RAIES), test = $('parametres').open;
+  for (const o of ondes) {
+    if (!o.c.offsetParent && !test) continue;
+    const { x, v } = o; x.clearRect(0, 0, 176, 176); if (!m) { v.fill(0); continue; }
+    x.lineWidth = 5; x.lineCap = 'round'; x.strokeStyle = m.niveau > .2 ? '#e3c16a' : '#7f9d91';
+    x.beginPath();
+    for (let i = 0; i < RAIES * 2; i++) {     // graves en bas, aigus en haut, symétrique
+      const k = i < RAIES ? i : RAIES * 2 - 1 - i; if (i < RAIES) v[k] = Math.max(m.bandes[k], v[k] - dt * 3);
+      const a = Math.PI / 2 + (i + .5) / RAIES * Math.PI, r0 = 54, r1 = r0 + 1 + v[k] * 30; x.moveTo(88 + Math.cos(a) * r0, 88 + Math.sin(a) * r0); x.lineTo(88 + Math.cos(a) * r1, 88 + Math.sin(a) * r1);
+    }
+    x.stroke();
+  }
+  if (test && m) { silence = m.niveau > .15 ? -1e9 : silence + dt; if (silence > 4) { silence = -1e9; $('ptexte').textContent = 'Aucun son reçu : parlez plus fort ou choisissez un autre micro.'; } }
+}
+{ let t = performance.now(); (function f(n) { requestAnimationFrame(f); dessineOndes(Math.min(.1, (n - t) / 1000)); t = n; })(t); }
 
 // ------------------------------------------------------------------ boucle
 function place(x, z) { const v = rendu.vue, cx = rendu.cam.position.x, cz = rendu.cam.position.z, dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz), l = (dx * Math.cos(v.cap) - dz * Math.sin(v.cap)) / (d + 1); return [Math.min(1, 26 / (d + 12)), Math.max(-.85, Math.min(.85, l)), d]; }
@@ -190,4 +247,4 @@ function boucle(t) {
 { const v = memo.lit('vol'); if (v) $('vol').value = v; sons.volume(+$('vol').value); }
 choisit('manoeuvre'); avisMicro(); setTimeout(avisMicro, 1500);
 rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu ne peut pas être ouvert directement comme un fichier : installez l’application, ou lancez « node serveur.mjs ».' : 'Rechargez la page. Détail : ' + e.message; });
-window.__jeu = { get b() { return b; }, rendu, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };
+window.__jeu = { get b() { return b; }, rendu, voix, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };

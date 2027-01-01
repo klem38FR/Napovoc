@@ -21,10 +21,11 @@ module.exports = async (fen, dossier) => {
     // sans carte graphique, le dessin 3D par le processeur prend toute la machine : une fois la première image vérifiée, il est suspendu pendant l'écoute
     dit(`affichage 3D : ${await js('__im')} images en 3 s, suspendu pendant les ordres`); await js("__jeu.rendu.image = () => {}; 0");
     for (const [f, verifie] of ORDRES) {
-      await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = ''; const t = Date.now(), im = await js('__im');
-      for (let i = 0; i < 120 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
-      const T = (Date.now() - t) / 1000; dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu} (${T.toFixed(1)} s, ${((await js('__im') - im) / T).toFixed(1)} images/s)`); ok += bon; await dort(1200);
+      await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = '', son = 0; const t = Date.now(), im = await js('__im');
+      for (let i = 0; i < 120 && !bon; i++) { await dort(250); son = Math.max(son, await js('__jeu.voix.mesure(20)?.niveau ?? 0')); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
+      const T = (Date.now() - t) / 1000; dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu} (niveau sonore ${son.toFixed(2)}, ${T.toFixed(1)} s, ${((await js('__im') - im) / T).toFixed(1)} images/s)`); ok += bon && son > .2; await dort(1200);
     }
+    const lignes = await js("[...document.querySelectorAll('#phrases li')].map(l => l.innerText.replace(/\\n/g, ' => '))"); dit('transcription : ' + lignes.join(' ; ')); if (lignes.length !== ORDRES.length) ok = 0;
     await js('delete __jeu.rendu.image'); await dort(5000);
     fs.writeFileSync(path.join(dossier, 'bataille.png'), (await fen.webContents.capturePage()).toPNG()); code = ok === ORDRES.length ? 0 : 1; dit(`${ok}/${ORDRES.length} ordres parlés exécutés`);
   } catch (e) { dit('ÉCHEC : ' + e.stack); }

@@ -1,77 +1,99 @@
-// Écoute du micro en français. Trois moteurs, essayés dans cet ordre :
-//  1. le moteur hors ligne de l'application de bureau (application/ecoute.cjs) ;
-//  2. la dictée de claude.ai quand la page est ouverte comme artefact ;
-//  3. l'API Web Speech du navigateur (Chrome, Edge, Safari).
-// Tous donnent des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
+// Écoute du micro en français. Le micro choisi est ouvert une seule fois et sert à la fois
+//  - au niveau sonore affiché par le logo ;
+//  - à la reconnaissance : moteur hors ligne de l'application (application/ecoute.cjs), sinon API Web Speech du navigateur.
+// Les deux moteurs donnent des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
 const LEXIQUE = ['infanterie', 'cavalerie', 'artillerie', 'en carré', 'en ligne', 'en colonne', 'en tirailleurs', 'chargez', 'tirez', 'contournez', 'retraite', 'avancez', 'halte', 'feu', 'cessez le feu', 'ralliement', 'la garde', 'cuirassiers', 'hussards', 'voltigeurs', 'ennemie', 'le moulin', 'la colline', "vive l'Empereur"];
 
 export class Voix {
   /** surTexte({texte, variantes, final}), surEtat(etat, detail) ; etat : pret, ecoute, arret, refus, absent, erreur */
   constructor(surTexte, surEtat) {
-    this.surTexte = surTexte; this.surEtat = surEtat; this.voulu = false; this.sourd = 0;
-    this.SR = window.SpeechRecognition || window.webkitSpeechRecognition; this.dictee = null;
-    if (window.napovoc) { this.dictee = this.local(surEtat); this.dictee.onPartial(({ text }) => this.recoit(text, [text], false)); this.dictee.onFinal(({ text }) => this.recoit(text, [text], true)); return; }
-    window.claude?.use?.('dictation').then(d => {
-      if (!d) return; this.dictee = d;
-      d.onPartial(({ text }) => this.recoit(text, [text], false)); d.onFinal(({ text }) => this.recoit(text, [text], true));
-      d.onState(({ state, reason }) => { if (state === 'listening') { this.actif = true; surEtat('ecoute'); } else if (state === 'idle') { this.actif = false; if (this.voulu) { this.voulu = false; surEtat('arret', reason); } else surEtat('pret'); } });
-      surEtat('pret');
-    }).catch(() => {});
-  }
-  /** Micro -> AudioWorklet -> processus de reconnaissance de l'application. Même forme que la dictée. */
-  local(surEtat) {
-    let ctx, piste, noeud, port, surPartiel, surFinal;
-    const libere = () => { piste?.getTracks().forEach(t => t.stop()); noeud?.disconnect(); ctx?.close(); ctx = piste = noeud = null; };
+    this.surTexte = surTexte; this.surEtat = surEtat; this.voulu = false; this.actif = false; this.micro = '';
+    this.SR = window.SpeechRecognition || window.webkitSpeechRecognition; this.local = !!window.napovoc;
+    /** Le navigateur sait-il écouter le micro choisi ? null tant qu'on n'a pas essayé (Chrome et Edge 135, Firefox 160). */
+    this.suitMicro = this.local || null;
+    if (!this.local) return;
     addEventListener('message', e => {
-      if (e.source !== window || e.data !== 'napovoc:port') return; port = e.ports[0];
-      port.onmessage = ({ data: m }) => { if (m.erreur) { libere(); this.voulu = false; surEtat('erreur', m.erreur); } else if (m.final) surFinal({ text: m.texte }); else surPartiel({ text: m.texte }); }; port.start();
+      if (e.source !== window || e.data !== 'napovoc:port') return; this.port = e.ports[0];
+      this.port.onmessage = ({ data: m }) => { if (m.erreur) this.echoue('erreur', m.erreur); else if (this.voulu) this.recoit(m.texte, [m.texte], m.final); }; this.port.start();
     });
     window.napovoc.connecte();
-    return {
-      onPartial: f => { surPartiel = f; }, onFinal: f => { surFinal = f; },
-      start: async () => {
-        if (ctx) return;
-        try {
-          piste = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-        } catch (e) { this.voulu = false; surEtat(e.name === 'NotAllowedError' ? 'refus' : 'erreur', e.name === 'NotFoundError' ? 'aucun micro détecté' : e.message); return; }
-        if (!this.voulu) { libere(); return; }
-        try {
-          ctx = new AudioContext(); await ctx.audioWorklet.addModule(new URL('./micro.js', import.meta.url)); const taux = ctx.sampleRate;
-          noeud = new AudioWorkletNode(ctx, 'micro', { numberOfOutputs: 0 }); ctx.createMediaStreamSource(piste).connect(noeud); port?.postMessage({ debut: true });
-          noeud.port.onmessage = ({ data }) => port?.postMessage({ son: data, taux });
-          piste.getTracks()[0].onended = () => { libere(); this.voulu = false; surEtat('arret'); }; this.actif = true; surEtat('ecoute');
-        } catch (e) { libere(); this.voulu = false; surEtat('erreur', e.message); }
-      },
-      stop: async () => { libere(); this.actif = false; },
-    };
   }
-  get possible() { return !!(this.dictee || this.SR); }
-  get moteur() { return window.napovoc ? 'hors ligne' : this.dictee ? 'dictée Claude' : this.SR ? 'navigateur' : null; }
-  recoit(texte, variantes, final) { if (performance.now() < this.sourd || !texte?.trim()) return; this.surTexte({ texte: texte.trim(), variantes, final }); }
-  /** Ignore ce que le micro entend pendant ms millisecondes (voix de l'officier). */
-  ignore(ms) { this.sourd = performance.now() + ms; }
+  get possible() { return this.local || !!this.SR; }
+  recoit(texte, variantes, final) { if (texte?.trim()) this.surTexte({ texte: texte.trim(), variantes, final }); }
+  echoue(etat, detail) { this.voulu = this.actif = false; this.rec?.abort(); this.ferme(); this.surEtat(etat, detail); }
 
-  /** À appeler directement depuis un clic ou une touche. */
-  demarre() {
-    this.voulu = true;
-    if (this.dictee) { Promise.resolve(this.dictee.start()).catch(e => { this.voulu = false; const c = e?.code ?? e?.name ?? e?.message; this.surEtat(/not_granted/.test(String(c)) ? 'refus' : 'erreur', String(c ?? '')); }); return; }
-    if (!this.SR) { this.voulu = false; this.surEtat('absent'); return; }
-    this.lance();
+  /** Micros branchés : [{id, nom}]. Les noms restent vides tant que l'accès n'a pas été accordé. */
+  async micros() {
+    const l = (await navigator.mediaDevices?.enumerateDevices?.() ?? []).filter(d => d.kind === 'audioinput');
+    return l.filter(d => d.deviceId && !['default', 'communications'].includes(d.deviceId)).map(d => ({ id: d.deviceId, nom: d.label }));
   }
+  /** Change de micro, tout de suite si l'écoute est en cours. */
+  async choisit(id) { this.micro = id; if (!this.voulu) return; this.arrete(true); this.demarre(); }
+
+  /** À appeler depuis un clic ou une touche. */
+  async demarre() {
+    if (!this.possible) { this.surEtat('absent'); return; }
+    this.voulu = true; const tour = this.tour = (this.tour ?? 0) + 1, perime = () => tour !== this.tour || !this.voulu;
+    const veut = id => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...(id ? { deviceId: { exact: id } } : {}) } });
+    let flux = null; this.perdu = false;
+    try {
+      try { flux = await veut(this.micro); } catch (e) { if (!this.micro || e.name === 'NotAllowedError') throw e; flux = await veut(''); this.perdu = true; }   // micro choisi débranché
+    } catch (e) {
+      if (perime()) return;
+      if (e.name === 'NotAllowedError') { this.echoue('refus'); return; }
+      if (e.name === 'NotFoundError') { this.echoue('erreur', 'aucun micro détecté'); return; }
+      if (this.local) { this.echoue('erreur', e.message); return; }   // le navigateur peut encore écouter sans nous
+    }
+    if (perime()) { flux?.getTracks().forEach(t => t.stop()); return; }
+    try { if (flux) await this.ouvre(flux); } catch (e) { if (perime()) return; if (this.local) { this.echoue('erreur', e.message); return; } }
+    if (perime()) return;
+    if (this.local) { this.actif = true; this.surEtat('ecoute'); } else this.lance();
+  }
+  async ouvre(flux) {
+    this.ferme(); this.flux = flux; this.piste = flux.getAudioTracks()[0];
+    this.piste.onended = () => this.echoue('arret');
+    const c = this.ctx = new AudioContext(), source = c.createMediaStreamSource(flux); c.resume();
+    const a = this.analyse = c.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = .55; source.connect(a); this.onde = new Float32Array(a.fftSize); this.raies = new Uint8Array(a.frequencyBinCount);
+    if (!this.local) return;
+    await c.audioWorklet.addModule(new URL('./micro.js', import.meta.url)); if (this.ctx !== c) return;
+    const n = new AudioWorkletNode(c, 'micro', { numberOfOutputs: 0 }), taux = c.sampleRate; source.connect(n); this.port?.postMessage({ debut: true });
+    n.port.onmessage = ({ data }) => { if (this.ctx === c) this.port?.postMessage({ son: data, taux }); };
+  }
+  ferme() { if (this.piste) this.piste.onended = null; this.flux?.getTracks().forEach(t => t.stop()); this.ctx?.close(); this.flux = this.piste = this.ctx = this.analyse = null; }
+
+  /** Niveau du son reçu, de 0 (-60 dB) à 1 (-12 dB), et spectre de la voix (80 à 4000 Hz) en n bandes de 0 à 1. */
+  mesure(n) {
+    const a = this.analyse; if (!a) return null;
+    a.getFloatTimeDomainData(this.onde); let s = 0; for (const v of this.onde) s += v * v;
+    const niveau = Math.max(0, Math.min(1, (10 * Math.log10(s / this.onde.length + 1e-12) + 60) / 48));
+    a.getByteFrequencyData(this.raies); const pas = this.ctx.sampleRate / a.fftSize, bandes = [];
+    for (let i = 0; i < n; i++) { const d = Math.floor(80 * 50 ** (i / n) / pas), f = Math.max(d + 1, Math.ceil(80 * 50 ** ((i + 1) / n) / pas)); let m = 0; for (let k = d; k < f; k++) m = Math.max(m, this.raies[k]); bandes.push(m / 255 * Math.min(1, niveau * 2.5)); }
+    return { niveau, bandes };
+  }
+
   lance() {
     if (this.rec) return; const r = this.rec = new this.SR(); r.lang = 'fr-FR'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
     if (!this.sansPhrases && 'phrases' in r && window.SpeechRecognitionPhrase) try { r.phrases = LEXIQUE.map(p => new window.SpeechRecognitionPhrase(p, 4)); } catch { /* non géré */ }
+    let avecPiste = false;
     r.onstart = () => { this.actif = true; this.debut = performance.now(); this.surEtat('ecoute'); };
-    r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const q = e.results[i]; this.recoit(q[0].transcript, Array.from(q, a => a.transcript), q.isFinal); } };
+    r.onresult = e => { if (this.rec !== r || !this.voulu) return; for (let i = e.resultIndex; i < e.results.length; i++) { const q = e.results[i]; this.recoit(q[0].transcript, Array.from(q, a => a.transcript), q.isFinal); } };
     r.onerror = e => {
-      if (e.error === 'phrases-not-supported') { this.sansPhrases = true; return; }
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.voulu = false; this.surEtat('refus', e.error); }
-      else if (e.error === 'audio-capture') { this.voulu = false; this.surEtat('erreur', 'aucun micro détecté'); }
-      else if (e.error === 'language-not-supported') { this.voulu = false; this.surEtat('erreur', 'le français n’est pas géré par ce navigateur'); }
-      else if (e.error === 'network') { this.reseau = (this.reseau ?? 0) + 1; if (this.reseau > 2) { this.voulu = false; this.surEtat('erreur', 'le service vocal du navigateur est injoignable'); } }
+      if (this.rec !== r) return;
+      if (e.error === 'phrases-not-supported') this.sansPhrases = true;
+      else if (avecPiste && ['audio-capture', 'service-not-allowed', 'language-not-supported'].includes(e.error)) { this.sansPiste = true; this.suitMicro = false; }   // nouvel essai sur le micro par défaut
+      else if (e.error === 'not-allowed' || e.error === 'service-not-allowed') this.echoue('refus', e.error);
+      else if (e.error === 'audio-capture') this.echoue('erreur', 'aucun micro détecté');
+      else if (e.error === 'language-not-supported') this.echoue('erreur', 'le français n’est pas géré par ce navigateur');
+      else if (e.error === 'network') { this.reseau = (this.reseau ?? 0) + 1; if (this.reseau > 2) { this.reseau = 0; this.echoue('erreur', 'le service vocal du navigateur est injoignable'); } }
     };
-    r.onend = () => { this.rec = null; this.actif = false; if (this.voulu) { const d = performance.now() - (this.debut ?? 0) < 900 ? 700 : 60; setTimeout(() => this.voulu && this.lance(), d); } else if (this.fin) { this.fin = false; this.surEtat('pret'); } };
-    try { r.start(); } catch { this.rec = null; }
+    r.onend = () => { if (this.rec !== r) return; this.rec = null; this.actif = false; if (this.voulu) setTimeout(() => this.voulu && this.lance(), performance.now() - (this.debut ?? 0) < 900 ? 700 : 60); };
+    try {
+      if (this.piste && !this.sansPiste) {
+        // Un navigateur qui accepte une piste refuse cet objet (TypeError) ; un ancien l'ignore et démarre sur le micro par défaut.
+        try { r.start({}); this.suitMicro = false; return; } catch (e) { if (!(e instanceof TypeError)) throw e; }
+        this.suitMicro = avecPiste = true; r.start(this.piste);
+      } else { this.suitMicro = false; r.start(); }
+    } catch (e) { this.rec = null; this.echoue('erreur', e.message); }
   }
-  arrete() { this.voulu = false; this.fin = true; if (this.dictee) Promise.resolve(this.dictee.stop()).catch(() => {}); else if (this.rec) this.rec.stop(); this.surEtat('pret'); }
+  arrete(muet) { this.voulu = this.actif = false; const r = this.rec; this.rec = null; r?.abort(); this.ferme(); if (!muet) this.surEtat('pret'); }
 }

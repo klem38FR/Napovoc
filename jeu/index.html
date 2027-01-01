@@ -18,7 +18,7 @@
   <p class="intro">Vous êtes Napoléon. Vos régiments n'obéissent qu'à votre voix.</p>
   <div id="scenarios" role="radiogroup" aria-label="Choix de la bataille"></div>
   <div class="regl"><span id="lniv">Adversaire</span><div class="seg" id="niveau" role="radiogroup" aria-labelledby="lniv"><button role="radio" data-v="0">Clément</button><button role="radio" data-v="1" aria-checked="true">Résolu</button><button role="radio" data-v="2">Redoutable</button></div></div>
-  <div class="lancer"><button id="jouer" class="fort" disabled>Chargement…</button><button id="sansmicro" class="lien" disabled>Jouer sans micro</button></div>
+  <div class="lancer"><button id="jouer" class="fort" disabled>Chargement…</button><button id="sansmicro" class="lien" disabled>Jouer sans micro</button><button id="aparam" class="lien">Paramètres</button></div>
   <p id="avismicro" class="note"></p>
 </main>
 
@@ -28,13 +28,14 @@
     <div id="balance" role="img" aria-label="Rapport de forces"><i></i></div>
     <div class="camp"><span id="nat"></span><b>Autriche</b></div>
   </header>
-  <nav id="outils"><button id="bpause">Pause</button><button id="bvite">×1</button><button id="baide">Ordres</button><button id="bsortie">Quitter</button><label>Son<input id="vol" type="range" min="0" max="1" step=".05" value=".6"></label></nav>
+  <nav id="outils"><button id="bpause">Pause</button><button id="bvite">×1</button><button id="baide">Ordres</button><button id="bsortie">Quitter</button><button id="bparam">Paramètres</button></nav>
   <ol id="journal" aria-live="polite"></ol>
   <section id="lecon" hidden></section>
+  <section id="transcription" aria-label="Transcription"><h2>Transcription</h2><ol id="phrases"></ol></section>
   <canvas id="minicarte" width="340" height="340" aria-label="Carte"></canvas>
   <footer id="bas">
     <div id="parole">
-      <button id="micro" aria-label="Micro"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <div class="logo"><canvas class="ondes" width="176" height="176" aria-hidden="true"></canvas><button id="micro" aria-label="Micro"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
       <div class="dit"><p id="entendu"></p><p id="reponse" aria-live="polite"></p></div>
       <form id="saisie"><input id="texte" autocomplete="off" placeholder="ou écrivez votre ordre" aria-label="Ordre écrit"></form>
     </div>
@@ -44,6 +45,13 @@
 </div>
 
 <dialog id="aide"><form method="dialog"><h2>Ce que vous pouvez dire</h2><div id="aidec"></div><button class="fort">Revenir à la bataille</button></form></dialog>
+<dialog id="parametres"><form method="dialog"><h2>Paramètres</h2>
+  <div class="champ"><label for="choixmicro">Micro</label><select id="choixmicro"></select></div>
+  <div class="essaimicro"><div class="logo"><canvas class="ondes" width="176" height="176" aria-hidden="true"></canvas><span class="pastille"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span></div><div><button type="button" id="testmicro">Tester le micro</button><p id="ptexte" aria-live="polite"></p></div></div>
+  <p id="pnote"></p>
+  <div class="champ"><label for="vol">Volume du jeu</label><input id="vol" type="range" min="0" max="1" step=".05" value=".6"></div>
+  <div class="champ"><label for="voirtexte">Afficher la transcription pendant la bataille</label><input id="voirtexte" type="checkbox" checked></div>
+  <button class="fort">Fermer</button></form></dialog>
 <dialog id="fin"><form method="dialog"><h2 id="fint"></h2><p id="finp"></p><table id="fintab"></table><button class="fort" value="ok">Retour au quartier général</button></form></dialog>
 <script type="module" src="js/principal.js"></script>
 </body>
