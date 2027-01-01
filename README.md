@@ -19,6 +19,7 @@ On nomme une unité, puis on donne l'ordre, en une ou deux phrases :
 | Dire | Effet |
 |---|---|
 | « Infanterie 1 », « Cavalerie 2 », « Artillerie 1 » | sélectionne l'unité |
+| « i 1 », « c 2 », « a 1 » | la même chose, en plus court |
 | « La garde », « les cuirassiers », « les hussards », « les voltigeurs », « Napoléon » | sélection par corps |
 | « Toute l'infanterie », « toute l'armée », « infanterie 1 et 2 » | plusieurs unités |
 | « En carré », « en ligne », « en colonne », « en tirailleurs » | formation |

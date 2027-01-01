@@ -109,11 +109,24 @@ export function jetons(texte) {
   return { j: r, inconnus };
 }
 
+// Noms courts : « i 1 », « c 2 », « a 1 », tels que la dictée les écrit (« c'est un », « à deux », « y 1 »...).
+const COURT = / (?:(i|y|hi|ih)|(c|c est|ces|ses|s est|sait|cet|assez)|(a|ah|ha)) (1|un|une|hein|2|deux|3|trois|troie|4|quatre)(?= (?!\d))/g;
+const CHIFFRE = { un: 1, une: 1, hein: 1, deux: 2, trois: 3, troie: 3, quatre: 4 };
+function developpe(s) {
+  return s.replace(COURT, (m, i, c, a, n, pos) => / (?:infanterie|cavalerie|artillerie)$/.test(s.slice(0, pos)) ? m : ` ${i ? 'infanterie' : c ? 'cavalerie' : 'artillerie'} ${CHIFFRE[n] ?? n}`);
+}
+/** Les noms courts ressemblent à des mots ordinaires : ils ne comptent que si toute la phrase est alors comprise. */
+export function comprends(texte) {
+  const s = normalise(texte), d = developpe(s);
+  if (d !== s) { const r = analyse(d); if (r.cmds.length && !r.inconnus) return r; }
+  return analyse(texte);
+}
+
 /**
  * Transforme une phrase en commandes.
  * { sel: [désignations] | null, actions: [{..., suite}] } ou { sys } ; `score` classe les variantes reconnues.
  */
-export function comprends(texte) {
+function analyse(texte) {
   const { j, inconnus } = jetons(texte); const cmds = []; let score = -inconnus * .6, c = null;
   const nouvelle = () => { c = { sel: null, actions: [] }; cmds.push(c); return c; };
   const suivantVerbe = i => { for (let k = i; k < j.length; k++) { if (j[k].t === 'verbe' && !j[k].seul) return true; if (j[k].t === 'sys' || j[k].t === 'puis') return false; } return false; };
