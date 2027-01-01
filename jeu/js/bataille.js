@@ -161,6 +161,7 @@ export class Bataille {
   // ------------------------------------------------------------ ordres
   /** Applique une action à une unité ; renvoie un texte de refus ou null. */
   commande(u, a, suite = false) {
+    (this.recus ??= new Set()).add(u.nom + ' ' + a.t);   // suivi des exercices
     if (!u.active) return `${u.nom} n'existe plus`;
     if (u.etat === 'deroute') {
       if (a.t === 'rallier') return this.rallie(u);
@@ -284,8 +285,10 @@ export class Bataille {
   }
 
   // ------------------------------------------------------------ pas de temps
+  recu(k) { return !!this.recus?.has(k); }
   avance(dt) {
     if (this.fini && this.t > this.finA + 20) return;
+    if (this.sc.ecole) for (const u of this.unites) u.moral = Math.max(u.moral, 60);   // à l'exercice, personne ne fuit
     this.t += dt;
     this.indexe();
     if (this.ia) this.ia.avance(dt);
@@ -408,7 +411,7 @@ export class Bataille {
     const l = lieuEn(c.x, c.z); if (l && c.type !== 'cavalerie') p *= l.abri;
     if (u.formation === 'tirailleurs') p *= 1.1;
     p *= 1 + borne((hauteur(h.x, h.z) - hauteur(c.x, c.z)) * .02, -.15, .2);
-    if (u.camp !== 'fr') p *= [.4, .85, 1.15][this.niveau];
+    if (u.camp !== 'fr') p *= this.sc.ecole ? .08 : [.4, .85, 1.15][this.niveau];
     if (this.al() < p) { const v = this.victime(c, h); if (v) this.tue(v, { de: u, cap: vers(h, v), genre: 'balle', delai: d / 330 }); }
   }
   victime(c, h) {
@@ -532,7 +535,7 @@ export class Bataille {
     if (v.etat === 'deroute') p *= 1.5;
     if (u.type === 'infanterie' && v.type === 'infanterie') { if (u.choc > 0 && u.ordre.t === 'charger') p *= 1.5; if (v.formation === 'tirailleurs') p *= 1.4; if (u.formation === 'colonne') p *= 1.15; }
     if (Math.abs(ecart(v.cap, vers(v, u))) > 1.7 && v.formation !== 'carre') p *= 1.35;
-    if (u.camp !== 'fr') p *= [.45, .85, 1.15][this.niveau];
+    if (u.camp !== 'fr') p *= this.sc.ecole ? .15 : [.45, .85, 1.15][this.niveau];
     return p;
   }
   anime(h, u, dt, cav, combat) {

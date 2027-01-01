@@ -15,7 +15,7 @@ export const SCENARIOS = {
   manoeuvre: {
     titre: 'Champ de manœuvre', sous: 'Apprendre à commander à la voix, pas à pas', duree: '5 min', repos: true,
     creer(o) {
-      const b = new Bataille({ ...o, niveau: 0, regle: null });
+      const b = new Bataille({ ...o, niveau: 0, regle: null, ecole: true });
       b.ajoute('fusiliers', 'fr', -30, 150, PI); b.ajoute('garde', 'fr', 12, 150, PI); b.ajoute('hussards', 'fr', 70, 165, PI); b.ajoute('batterie', 'fr', -75, 160, PI);
       b.ajoute('etatmajor', 'fr', -8, 192, PI);
       b.ajoute('a_ligne', 'at', -8, -50, 0);
@@ -25,10 +25,10 @@ export const SCENARIOS = {
       { dire: 'Infanterie 1', but: 'Sélectionnez un régiment en disant son nom.', ok: (b, s) => s.some(u => u.type === 'infanterie' && u.numero === 1) },
       { dire: 'En avant', but: "L'unité sélectionnée obéit à l'ordre qui suit.", ok: b => b.unites[0].z < 146 },
       { dire: 'Infanterie 1 en carré', but: 'On peut tout dire en une phrase. Le carré arrête la cavalerie.', ok: b => b.unites[0].formation === 'carre' },
-      { dire: 'Artillerie 1, tirez sur l’infanterie ennemie', but: 'Désignez une cible par son nom, suivi de « ennemie ».', ok: b => b.unites[3].tues > 0 },
-      { dire: 'Cavalerie 1, contournez par la droite', but: 'La cavalerie prend l’ennemi à revers.', ok: b => b.unites[2].ordre.t === 'contourner' || b.unites[2].melee > 0 || b.unites[2].tues > 0 },
-      { dire: 'Cavalerie 1, retraite', but: 'Dégagez-la avant qu’elle ne s’épuise.', ok: b => !!b.unites[2].ordre.retraite },
-      { dire: 'Toute l’infanterie, en ligne, puis attaquez', but: '« Puis » enchaîne deux ordres, « toute l’infanterie » les groupe.', ok: b => b.unites.slice(0, 2).every(u => u.ordre.t === 'attaquer' || u.cible || u.tues > 0) },
+      { dire: 'Artillerie 1, tirez sur l’infanterie ennemie', but: 'Désignez une cible par son nom, suivi de « ennemie ».', ok: b => b.recu('Artillerie 1 tirer') },
+      { dire: 'Cavalerie 1, contournez par la droite', but: 'La cavalerie prend l’ennemi à revers.', ok: b => b.recu('Cavalerie 1 contourner') },
+      { dire: 'Cavalerie 1, retraite', but: 'Dégagez-la avant qu’elle ne s’épuise.', ok: b => b.recu('Cavalerie 1 retraite') },
+      { dire: 'Toute l’infanterie, en ligne, puis attaquez', but: '« Puis » enchaîne deux ordres, « toute l’infanterie » les groupe.', ok: b => b.recu('Infanterie 1 attaquer') && b.recu('Infanterie 2 attaquer') },
       { dire: 'Vive l’Empereur !', but: 'Rendez courage à l’armée.', ok: b => b.acclam > 0 },
     ],
   },

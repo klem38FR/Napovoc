@@ -1,6 +1,6 @@
 // Scène three.js : terrain, ciel, troupes, fumée, marques au sol, caméra.
 import * as THREE from 'three';
-import { Famille, chargeDecor, Objets } from './foule.js';
+import { Famille, chargeDecor, Objets, voile } from './foule.js';
 import { hauteur, BATIMENTS, arbres, chemin, LIEUX, TAILLE } from './carte.js';
 
 const G = 256, PAS = TAILLE * 1.5 / G, DEMI = TAILLE * .75;
@@ -122,7 +122,7 @@ export class Rendu {
     for (let i = 0; i < 26; i++) met('gerbe', 0, -50 + (i % 9) * 7.5, 78 + (i / 9 | 0) * 11, i, 1);
     for (let i = 0; i < 24; i++) { const x = 64 - i * 3.3; met('cloture', 0, x - 40, 68.5 + Math.sin(x * .1) * .6, 0); }
     for (let i = 0; i < 12; i++) met('cloture', 0, -45 + i * 3.3, -24, 0);
-    for (const k in lots) { const o = new Objets(this.scene, this.geo[k], lots[k].length); for (const [m, t] of lots[k]) o.ajoute(m, t); o.fin(); }
+    for (const k in lots) { const o = new Objets(this.scene, this.geo[k], lots[k].length, true, /arbre|peuplier|maison|eglise|moulin/.test(k)); for (const [m, t] of lots[k]) o.ajoute(m, t); o.fin(); }
     this.ailes = new Objets(this.scene, this.geo.ailes_0, 1);
     this.pieces = { fr: [new Objets(this.scene, this.geo.canon_0, 12), new Objets(this.scene, this.geo.roue_0, 24), new Objets(this.scene, this.geo.caisson_0, 6)], at: [new Objets(this.scene, this.geo.a_canon_0, 12), new Objets(this.scene, this.geo.a_roue_0, 24), new Objets(this.scene, this.geo.a_caisson_0, 6)] };
     this.bouletM = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 8, 6), new THREE.MeshStandardMaterial({ color: '#151515', roughness: .5 }), 40); this.bouletM.frustumCulled = false; this.scene.add(this.bouletM);
@@ -233,7 +233,7 @@ export class Rendu {
     const v = this.vue, b = this.but, k = 1 - Math.exp(-dt * 7); b.x = Math.max(-300, Math.min(300, b.x)); b.z = Math.max(-300, Math.min(310, b.z)); b.d = Math.max(7, Math.min(330, b.d)); b.h = Math.max(.07, Math.min(1.35, b.h));
     for (const q of ['x', 'z', 'd', 'cap', 'h']) v[q] += (b[q] - v[q]) * k;
     const y = sol(v.x, v.z) + 1.2, e = v.h, c = this.cam, r = v.d * Math.cos(e); c.position.set(v.x + Math.sin(v.cap) * r, y + v.d * Math.sin(e), v.z + Math.cos(v.cap) * r);
-    c.position.y = Math.max(c.position.y, sol(c.position.x, c.position.z) + 1.3); c.lookAt(v.x, y, v.z); c.updateMatrixWorld();
+    c.position.y = Math.max(c.position.y, sol(c.position.x, c.position.z) + 1.3); c.lookAt(v.x, y, v.z); c.updateMatrixWorld(); voile.value = document.body.classList.contains('titre') ? 0 : Math.hypot(c.position.x - v.x, c.position.y - y, c.position.z - v.z);
   }
   image(b, dt, { selection = [], survol = null } = {}) {
     this.temps += dt; this.camera(dt); this.cielM.uniforms.t.value = this.temps; this.tDrapeau.value = this.temps; this.dome.position.copy(this.cam.position);

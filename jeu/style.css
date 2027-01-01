@@ -69,6 +69,7 @@ dialog h2{font-size:34px;margin-bottom:14px}dialog .fort{color:#fff;margin-top:1
 #aidec{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px 28px}#aidec h3{margin:0 0 3px;font:700 18px var(--tit);color:var(--ecar)}#aidec p{font-size:15px}
 #fin{width:min(560px,94vw)}#fintab{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums;font-size:15px}#fintab td,#fintab th{padding:6px 4px;text-align:end;border-bottom:1px solid #10332a33}#fintab :is(td,th):first-child{text-align:start}
 .pause #toile{filter:saturate(.55) brightness(.85)}
+@media(max-width:1370px){#outils{top:48px}}
 @media(max-width:900px){#minicarte{width:110px;height:110px;bottom:auto;top:100px}#bas{right:12px}#saisie{flex-basis:130px}#outils{top:48px}#outils label{display:none}#journal{top:52px;font-size:13px}#lecon{top:100px;width:58vw}.avec-lecon #journal{display:none}.carte{min-width:126px}#idees button:nth-child(n+5){display:none}}
 @media(max-width:560px){#saisie{display:none}#haut{gap:8px;padding-inline:10px}#accueil{background:#10332af2}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

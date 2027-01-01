@@ -128,8 +128,20 @@ export async function chargeDecor(url, progres) {
   return geos;
 }
 
+/** Distance caméra-sujet : ce qui s'interpose devant le sujet devient une trame ajourée (0 : rien ne s'efface). */
+export const voile = { value: 0 };
+function efface(mat) {
+  const avant = mat.onBeforeCompile, cle = mat.customProgramCacheKey;
+  mat.onBeforeCompile = s => {
+    avant(s); s.uniforms.uVoile = voile;
+    s.fragmentShader = 'uniform float uVoile;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uVoile > 0. && vViewPosition.z < uVoile - 5.) { float q = smoothstep(.46, .26, length(vViewPosition.xy) / vViewPosition.z) * .8, t = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); if (t < q) discard; }`);
+  };
+  mat.customProgramCacheKey = () => cle() + 'voile';
+}
+
 export class Objets {
-  constructor(scene, geo, max, ombre = true) { this.mesh = instancie(geo, null, max, ombre); scene.add(this.mesh); this.n = 0; }
+  constructor(scene, geo, max, ombre = true, ajoure = false) { this.mesh = instancie(geo, null, max, ombre); if (ajoure) efface(this.mesh.material); scene.add(this.mesh); this.n = 0; }
   debut() { this.n = 0; }
   ajoute(mat, teinte = 1) {
     if (this.n >= this.mesh.capacite) return;
