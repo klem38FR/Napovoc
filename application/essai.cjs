@@ -3,10 +3,11 @@
 const fs = require('node:fs'), path = require('node:path'), { app } = require('electron');
 const ORDRES = [['infanterie-un-en-carre', b => 'carre' === b[0].formation], ['cavalerie-deux-chargez', b => b[5].ordre === 'charger'], ['artillerie-un-cessez-le-feu', b => b[6].tir === 'cesse']];
 module.exports = async (fen, dossier) => {
-  const note = [], dit = t => { note.push(t); console.log(t); }, js = c => fen.webContents.executeJavaScript(c), dort = ms => new Promise(r => setTimeout(r, ms));
+  fs.mkdirSync(dossier, { recursive: true });
+  const note = [], dit = t => { note.push(t); fs.writeFileSync(path.join(dossier, 'essai.txt'), note.join('\n') + '\n'); console.log(t); }, js = c => fen.webContents.executeJavaScript(c), dort = ms => new Promise(r => setTimeout(r, ms));
   fen.webContents.on('console-message', e => { if (e.level === 'error') dit('erreur page : ' + e.message); });
-  let code = 1; fs.mkdirSync(dossier, { recursive: true }); const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 150000);
-  const fin = () => { clearTimeout(limite); fs.writeFileSync(path.join(dossier, 'essai.txt'), note.join('\n') + '\n'); app.exit(code); };
+  dit('application démarrée'); let code = 1; const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 150000);
+  const fin = () => { clearTimeout(limite); app.exit(code); };
   try {
     for (let i = 0; await js("document.getElementById('jouer')?.disabled !== false"); i++) { if (i > 300) throw Error('chargement du jeu trop long'); await dort(200); }
     dit('jeu chargé, rendu : ' + await js("(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g.getExtension('WEBGL_debug_renderer_info');return x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'?'})()"));

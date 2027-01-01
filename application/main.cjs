@@ -7,6 +7,7 @@ const JEU = ressource('jeu', '../jeu'), MODELE = ressource('modele-vocal', 'mode
 const arg = n => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
+if (arg('essai')) process.on('uncaughtException', e => { fs.mkdirSync(arg('essai'), { recursive: true }); fs.writeFileSync(path.join(arg('essai'), 'essai.txt'), 'ÉCHEC au démarrage : ' + e.stack); app.exit(2); });
 if (arg('essai')) app.setPath('userData', fs.mkdtempSync(path.join(app.getPath('temp'), 'napovoc-essai-'))); else if (!app.requestSingleInstanceLock()) app.exit();
 
 let fen, vocal;
