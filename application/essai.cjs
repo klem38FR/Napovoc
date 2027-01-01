@@ -9,15 +9,19 @@ module.exports = async (fen, dossier) => {
   dit('application démarrée'); let code = 1; const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 230000);
   const fin = () => { clearTimeout(limite); app.exit(code); };
   try {
+    { // vitesse de la reconnaissance seule, avant que le jeu n'occupe le processeur
+      const d = fs.readFileSync(path.join(__dirname, 'essai', ORDRES[0][0] + '.wav')), k = d.indexOf('data') + 8, n = (d.length - k) >> 1, son = Float32Array.from({ length: n }, (_, i) => d.readInt16LE(k + i * 2) / 32768), m = require('./ecoute.cjs').ouvre(fen.modele), t = Date.now();
+      for (let i = 0; i < n; i += 1600) m.entend(son.slice(i, i + 1600), 16000); dit(`reconnaissance seule : ${((Date.now() - t) / (n / 16)).toFixed(2)} s de calcul par seconde de parole`);
+    }
     for (let i = 0; await js("document.getElementById('jouer')?.disabled !== false"); i++) { if (i > 300) throw Error('chargement du jeu trop long'); await dort(200); }
     dit('jeu chargé, rendu : ' + await js("(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g.getExtension('WEBGL_debug_renderer_info');return x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'?'})()"));
     await js(`(() => { const ctx = new AudioContext(), d = ctx.createMediaStreamDestination(); window.__dis = async b64 => { const t = await ctx.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), s = ctx.createBufferSource(); s.buffer = t; s.connect(d); s.start(); };
-      navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return d.stream; }; __jeu.nom = 'marchfeld'; document.getElementById('jouer').click(); })()`, true);
+      navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return d.stream; }; __jeu.rendu.regle(0); __jeu.nom = 'marchfeld'; window.__im = 0; (function f() { __im++; requestAnimationFrame(f); })(); document.getElementById('jouer').click(); })()`, true);
     await dort(3000); dit('micro : ' + await js("document.getElementById('entendu').textContent")); let ok = 0;
     for (const [f, verifie] of ORDRES) {
-      await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = '';
+      await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = ''; const t = Date.now(), im = await js('__im');
       for (let i = 0; i < 120 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
-      dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu}`); ok += bon; await dort(1200);
+      const T = (Date.now() - t) / 1000; dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu} (${T.toFixed(1)} s, ${((await js('__im') - im) / T).toFixed(1)} images/s)`); ok += bon; await dort(1200);
     }
     fs.writeFileSync(path.join(dossier, 'bataille.png'), (await fen.webContents.capturePage()).toPNG()); code = ok === ORDRES.length ? 0 : 1; dit(`${ok}/${ORDRES.length} ordres parlés exécutés`);
   } catch (e) { dit('ÉCHEC : ' + e.stack); }

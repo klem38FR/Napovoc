@@ -35,6 +35,7 @@ app.whenReady().then(() => {
   fen.webContents.on('will-navigate', (e, u) => { if (!u.startsWith(ORIGINE)) e.preventDefault(); });
   fen.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'F11') { fen.setFullScreen(!fen.isFullScreen()); e.preventDefault(); } });
   fen.loadURL(ORIGINE + '/index.html');
+  fen.modele = MODELE;
   if (arg('essai')) require('./essai.cjs')(fen, arg('essai'));
 });
 app.on('second-instance', () => { if (fen) { if (fen.isMinimized()) fen.restore(); fen.focus(); } });
