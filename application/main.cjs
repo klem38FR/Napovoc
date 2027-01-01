@@ -1,6 +1,6 @@
 // Application de bureau : une fenêtre pour le jeu, un processus à part pour la reconnaissance vocale.
 const { app, BrowserWindow, protocol, net, session, utilityProcess, MessageChannelMain, ipcMain, Menu, shell } = require('electron');
-const path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
+const path = require('node:path'), fs = require('node:fs'), os = require('node:os'), { pathToFileURL } = require('node:url');
 
 const ressource = (emballe, source) => app.isPackaged ? path.join(process.resourcesPath, emballe) : path.join(__dirname, source);
 const JEU = ressource('jeu', '../jeu'), MODELE = ressource('modele-vocal', 'modele-vocal'), ORIGINE = 'app://napovoc';
@@ -15,6 +15,7 @@ function connecte() {
   const { port1, port2 } = new MessageChannelMain();
   if (!vocal) {
     vocal = utilityProcess.fork(path.join(__dirname, 'vocal.cjs'), [MODELE], { serviceName: 'Reconnaissance vocale' });
+    vocal.once('spawn', () => { try { os.setPriority(vocal.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* droits insuffisants : sans gravité */ } });
     vocal.once('exit', c => { vocal = null; if (!app.quitte) console.error('reconnaissance vocale arrêtée, code ' + c); });
   }
   vocal.postMessage('port', [port1]); fen.webContents.postMessage('port', null, [port2]);

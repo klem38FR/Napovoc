@@ -18,11 +18,14 @@ module.exports = async (fen, dossier) => {
     await js(`(() => { const ctx = new AudioContext(), d = ctx.createMediaStreamDestination(); window.__dis = async b64 => { const t = await ctx.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), s = ctx.createBufferSource(); s.buffer = t; s.connect(d); s.start(); };
       navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return d.stream; }; __jeu.rendu.regle(0); __jeu.nom = 'marchfeld'; window.__im = 0; (function f() { __im++; requestAnimationFrame(f); })(); document.getElementById('jouer').click(); })()`, true);
     await dort(3000); dit('micro : ' + await js("document.getElementById('entendu').textContent")); let ok = 0;
+    // sans carte graphique, le dessin 3D par le processeur prend toute la machine : une fois la première image vérifiée, il est suspendu pendant l'écoute
+    dit(`affichage 3D : ${await js('__im')} images en 3 s, suspendu pendant les ordres`); await js("__jeu.rendu.image = () => {}");
     for (const [f, verifie] of ORDRES) {
       await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = ''; const t = Date.now(), im = await js('__im');
       for (let i = 0; i < 120 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
       const T = (Date.now() - t) / 1000; dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu} (${T.toFixed(1)} s, ${((await js('__im') - im) / T).toFixed(1)} images/s)`); ok += bon; await dort(1200);
     }
+    await js('delete __jeu.rendu.image'); await dort(5000);
     fs.writeFileSync(path.join(dossier, 'bataille.png'), (await fen.webContents.capturePage()).toPNG()); code = ok === ORDRES.length ? 0 : 1; dit(`${ok}/${ORDRES.length} ordres parlés exécutés`);
   } catch (e) { dit('ÉCHEC : ' + e.stack); }
   fin();
