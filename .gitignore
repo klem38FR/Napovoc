@@ -2,3 +2,6 @@ __pycache__/
 node_modules/
 *.blend1
 *.log
+application/modele-vocal/
+application/.modele-tmp/
+application/dist/

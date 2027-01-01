@@ -25,8 +25,8 @@ function prepare() { rendu.nettoie(); b = SCENARIOS[nom].creer({ niveau, graine:
 const fait = new Set(); let attente = null;
 const voix = new Voix(recoit, (e, d) => {
   const m = $('micro'); m.className = e === 'ecoute' ? 'ecoute' : e === 'absent' || e === 'refus' ? 'coupe' : '';
-  const t = { ecoute: 'Je vous écoute, Sire', pret: 'Cliquez sur le micro ou touche M pour parler', arret: 'Micro arrêté, cliquez pour reprendre', refus: 'Micro refusé : autorisez-le dans le navigateur, ou écrivez vos ordres', absent: 'Pas de reconnaissance vocale ici : ouvrez le jeu dans Chrome ou Edge, ou écrivez vos ordres', erreur: 'Écoute impossible' + (d ? ' : ' + d : '') }[e];
-  if (enjeu) { montre(t, e !== 'ecoute'); if (e === 'refus' || e === 'absent' || e === 'erreur') repond(t, 'mauvais'); } avisMicro();
+  const t = { ecoute: 'Je vous écoute, Sire', pret: 'Cliquez sur le micro ou touche M pour parler', arret: 'Micro arrêté, cliquez pour reprendre', refus: window.napovoc ? 'Micro refusé : Paramètres Windows, Confidentialité, Microphone' : 'Micro refusé : autorisez-le dans le navigateur, ou écrivez vos ordres', absent: 'Pas de reconnaissance vocale ici : ouvrez le jeu dans Chrome ou Edge, ou écrivez vos ordres', erreur: 'Écoute impossible' + (d ? ' : ' + d : '') }[e];
+  if (enjeu) { montre(t, e !== 'ecoute'); repond(''); } avisMicro();
 });
 function avisMicro() { $('avismicro').textContent = voix.possible ? 'Parlez en français, au casque de préférence : le micro entend aussi les canons.' : 'Ce navigateur ne sait pas écouter. Ouvrez le jeu dans Chrome ou Edge, ou jouez au clavier et à la souris.'; }
 function montre(t, prov) { $('entendu').textContent = t; $('entendu').classList.toggle('provisoire', !!prov); }
@@ -93,10 +93,12 @@ function cartes(force) {
   const f = b.bilan('fr'), a = b.bilan('at'); $('nfr').textContent = f.vifs; $('nat').textContent = a.vifs; $('balance').firstElementChild.style.width = 100 * f.vifs / Math.max(1, f.vifs + a.vifs) + '%';
 }
 function etiquettes() {
-  for (const u of b.unites) {
+  const pris = []; // étiquettes déjà posées : les suivantes montent pour ne pas se recouvrir
+  for (const u of [...sel, ...b.unites.filter(u => !sel.includes(u))]) {
     let v = vue.get(u) ?? {}; if (!v.l) { v.l = el('div', 'et'); v.ls = el('span', '', u.camp === 'fr' ? u.nom : u.nom); v.lm = el('i'); v.l.append(v.ls); if (u.type !== 'napoleon') v.l.append(v.lm); $('etiquettes').append(v.l); vue.set(u, v); }
     const p = u.active && rendu.projette(u.x, sol(u.x, u.z) + (u.type === 'infanterie' || u.type === 'artillerie' ? 3.6 : 4.3) + rendu.vue.d * .018, u.z);
     if (!p || p[0] < -80 || p[0] > innerWidth + 80 || p[1] < 72 || p[1] > innerHeight) { v.l.style.display = 'none'; continue; }
+    for (let i = 0; i < 4; i++) { const g = pris.find(q => Math.abs(q[0] - p[0]) < 88 && Math.abs(q[1] - p[1]) < 24); if (!g) break; p[1] = g[1] - 25; } pris.push(p);
     v.l.style.display = ''; v.l.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(-50%,-100%)`; v.l.className = 'et ' + (u.type === 'napoleon' ? 'nap' : u.camp) + (sel.includes(u) ? ' sel' : '') + (u.etat === 'deroute' ? ' deroute' : ''); v.lm.style.width = Math.max(4, u.moral * .5) + 'px'; v.lm.className = u.moral < 38 ? 'bas' : '';
   }
 }
@@ -187,5 +189,5 @@ function boucle(t) {
 }
 { const v = memo.lit('vol'); if (v) $('vol').value = v; sons.volume(+$('vol').value); }
 choisit('manoeuvre'); avisMicro(); setTimeout(avisMicro, 1500);
-rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu doit être lancé par « Jouer.bat », pas en ouvrant le fichier directement.' : 'Rechargez la page. Détail : ' + e.message; });
+rendu.charge(p => { $('jouer').textContent = `Chargement ${Math.round(p * 100)} %`; }).then(() => { prepare(); $('jouer').disabled = $('sansmicro').disabled = false; $('jouer').textContent = 'Aux armes !'; requestAnimationFrame(boucle); }).catch(e => { console.error(e); $('jouer').textContent = 'Échec du chargement'; $('avismicro').textContent = location.protocol === 'file:' ? 'Le jeu ne peut pas être ouvert directement comme un fichier : installez l’application, ou lancez « node serveur.mjs ».' : 'Rechargez la page. Détail : ' + e.message; });
 window.__jeu = { get b() { return b; }, rendu, dicte, lance, recoit, get sel() { return sel; }, set nom(v) { choisit(v); } };

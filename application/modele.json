@@ -1,0 +1,6 @@
+{
+  "decoder-epoch-29-avg-9-with-averaged-model.int8.onnx": "e72b2b9ed36355bd0dd43433f7dd258e7226ab54c9ef42b28c73ebb785805623",
+  "encoder-epoch-29-avg-9-with-averaged-model.int8.onnx": "47a94a7fdc8dff63d708be4ea0535747640224467f91e238311f1ddbdd09327e",
+  "joiner-epoch-29-avg-9-with-averaged-model.int8.onnx": "fc2f3bb851a15a532c6f2422d53eecd1ca949f12b0897e07a852021c30481711",
+  "tokens.txt": "37fb3f2a7bcb85e5fff3f1f66be04e6fbb05077a22f56d177fe85704e945fb31"
+}

@@ -1,0 +1,24 @@
+// Essai automatique de l'application installée : --essai=<dossier de sortie>
+// Lance une bataille, injecte des ordres parlés (fichiers WAV) à la place du micro, vérifie que les unités obéissent.
+const fs = require('node:fs'), path = require('node:path'), { app } = require('electron');
+const ORDRES = [['infanterie-un-en-carre', b => 'carre' === b[0].formation], ['cavalerie-deux-chargez', b => b[5].ordre === 'charger'], ['artillerie-un-cessez-le-feu', b => b[6].tir === 'cesse']];
+module.exports = async (fen, dossier) => {
+  const note = [], dit = t => { note.push(t); console.log(t); }, js = c => fen.webContents.executeJavaScript(c), dort = ms => new Promise(r => setTimeout(r, ms));
+  fen.webContents.on('console-message', e => { if (e.level === 'error') dit('erreur page : ' + e.message); });
+  let code = 1; fs.mkdirSync(dossier, { recursive: true }); const limite = setTimeout(() => { dit('ÉCHEC : délai dépassé'); fin(); }, 150000);
+  const fin = () => { clearTimeout(limite); fs.writeFileSync(path.join(dossier, 'essai.txt'), note.join('\n') + '\n'); app.exit(code); };
+  try {
+    for (let i = 0; await js("document.getElementById('jouer')?.disabled !== false"); i++) { if (i > 300) throw Error('chargement du jeu trop long'); await dort(200); }
+    dit('jeu chargé, rendu : ' + await js("(()=>{const g=document.createElement('canvas').getContext('webgl2'),x=g.getExtension('WEBGL_debug_renderer_info');return x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'?'})()"));
+    await js(`(() => { const ctx = new AudioContext(), d = ctx.createMediaStreamDestination(); window.__dis = async b64 => { const t = await ctx.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer), s = ctx.createBufferSource(); s.buffer = t; s.connect(d); s.start(); };
+      navigator.mediaDevices.getUserMedia = async () => { await ctx.resume(); return d.stream; }; __jeu.nom = 'marchfeld'; document.getElementById('jouer').click(); })()`, true);
+    await dort(3000); dit('micro : ' + await js("document.getElementById('entendu').textContent")); let ok = 0;
+    for (const [f, verifie] of ORDRES) {
+      await js(`__dis('${fs.readFileSync(path.join(__dirname, 'essai', f + '.wav')).toString('base64')}')`, true); let bon = false, entendu = '';
+      for (let i = 0; i < 40 && !bon; i++) { await dort(250); entendu = await js("document.getElementById('entendu').textContent + ' -> ' + document.getElementById('reponse').textContent"); bon = verifie(await js('__jeu.b.unites.map(u => ({ formation: u.formation, ordre: u.ordre.t, tir: u.tir }))')); }
+      dit(`${bon ? 'ok   ' : 'ÉCHEC'} ${f} : ${entendu}`); ok += bon; await dort(1200);
+    }
+    fs.writeFileSync(path.join(dossier, 'bataille.png'), (await fen.webContents.capturePage()).toPNG()); code = ok === ORDRES.length ? 0 : 1; dit(`${ok}/${ORDRES.length} ordres parlés exécutés`);
+  } catch (e) { dit('ÉCHEC : ' + e.stack); }
+  fin();
+};

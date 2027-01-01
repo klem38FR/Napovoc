@@ -1,0 +1,48 @@
+# Construit l'installateur Windows, l'installe, vérifie que le jeu obéit à des ordres parlés, puis le publie.
+name: Application Windows
+on:
+  push:
+    paths: ['application/**', 'jeu/**', 'tests/**', '.github/workflows/application.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: application-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: application/package-lock.json }
+      - name: Tests du jeu
+        run: node tests/ordres.mjs && node tests/sim.mjs marchfeld && node tests/sim.mjs moulin
+      - uses: actions/cache@v6
+        with: { path: application/modele-vocal, key: "modele-${{ hashFiles('application/modele.json') }}" }
+      - run: npm ci
+        working-directory: application
+      - run: npm run installateur
+        working-directory: application
+      - name: Installer et essayer l'application
+        shell: pwsh
+        run: |
+          $exe = (Get-ChildItem application/dist/Napovoc-Installation-*.exe).FullName
+          Start-Process $exe -ArgumentList '/S' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\napovoc\Napovoc.exe"
+          if (!(Test-Path $app)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw 'application introuvable après installation' }
+          $p = Start-Process $app -ArgumentList "--essai=$pwd\essai", '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' -Wait -PassThru
+          Get-Content essai/essai.txt -Encoding utf8
+          if ($p.ExitCode -ne 0) { throw "essai raté, code $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: essai-windows, path: essai, if-no-files-found: ignore }
+      - name: Publier l'installateur
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=v$(node -p "require('./application/package.json').version")
+          cp essai/essai.txt essai/bataille.png application/dist/ || true
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --target "$GITHUB_SHA" --title "Napovoc $v" --notes "Installateur Windows 64 bits du jeu. Téléchargez Napovoc-Installation, puis double-cliquez dessus. L'application n'est pas signée : Windows peut afficher un avertissement au premier lancement."
+          gh release upload "$v" application/dist/Napovoc-Installation-*.exe application/dist/essai.txt application/dist/bataille.png --clobber

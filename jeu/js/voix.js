@@ -1,7 +1,8 @@
-// Écoute du micro en français. Deux moteurs, essayés dans cet ordre :
-//  1. la dictée de claude.ai quand la page est ouverte comme artefact ;
-//  2. l'API Web Speech du navigateur (Chrome, Edge, Safari).
-// Les deux donnent des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
+// Écoute du micro en français. Trois moteurs, essayés dans cet ordre :
+//  1. le moteur hors ligne de l'application de bureau (application/ecoute.cjs) ;
+//  2. la dictée de claude.ai quand la page est ouverte comme artefact ;
+//  3. l'API Web Speech du navigateur (Chrome, Edge, Safari).
+// Tous donnent des textes provisoires puis définitifs ; le reste du jeu n'en sait rien.
 const LEXIQUE = ['infanterie', 'cavalerie', 'artillerie', 'en carré', 'en ligne', 'en colonne', 'en tirailleurs', 'chargez', 'tirez', 'contournez', 'retraite', 'avancez', 'halte', 'feu', 'cessez le feu', 'ralliement', 'la garde', 'cuirassiers', 'hussards', 'voltigeurs', 'ennemie', 'le moulin', 'la colline', "vive l'Empereur"];
 
 export class Voix {
@@ -9,6 +10,7 @@ export class Voix {
   constructor(surTexte, surEtat) {
     this.surTexte = surTexte; this.surEtat = surEtat; this.voulu = false; this.sourd = 0;
     this.SR = window.SpeechRecognition || window.webkitSpeechRecognition; this.dictee = null;
+    if (window.napovoc) { this.dictee = this.local(surEtat); this.dictee.onPartial(({ text }) => this.recoit(text, [text], false)); this.dictee.onFinal(({ text }) => this.recoit(text, [text], true)); return; }
     window.claude?.use?.('dictation').then(d => {
       if (!d) return; this.dictee = d;
       d.onPartial(({ text }) => this.recoit(text, [text], false)); d.onFinal(({ text }) => this.recoit(text, [text], true));
@@ -16,8 +18,35 @@ export class Voix {
       surEtat('pret');
     }).catch(() => {});
   }
+  /** Micro -> AudioWorklet -> processus de reconnaissance de l'application. Même forme que la dictée. */
+  local(surEtat) {
+    let ctx, piste, noeud, port, surPartiel, surFinal;
+    const libere = () => { piste?.getTracks().forEach(t => t.stop()); noeud?.disconnect(); ctx?.close(); ctx = piste = noeud = null; };
+    addEventListener('message', e => {
+      if (e.source !== window || e.data !== 'napovoc:port') return; port = e.ports[0];
+      port.onmessage = ({ data: m }) => { if (m.erreur) { libere(); this.voulu = false; surEtat('erreur', m.erreur); } else if (m.final) surFinal({ text: m.texte }); else surPartiel({ text: m.texte }); }; port.start();
+    });
+    window.napovoc.connecte();
+    return {
+      onPartial: f => { surPartiel = f; }, onFinal: f => { surFinal = f; },
+      start: async () => {
+        if (ctx) return;
+        try {
+          piste = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+        } catch (e) { this.voulu = false; surEtat(e.name === 'NotAllowedError' ? 'refus' : 'erreur', e.name === 'NotFoundError' ? 'aucun micro détecté' : e.message); return; }
+        if (!this.voulu) { libere(); return; }
+        try {
+          ctx = new AudioContext(); await ctx.audioWorklet.addModule(new URL('./micro.js', import.meta.url)); const taux = ctx.sampleRate;
+          noeud = new AudioWorkletNode(ctx, 'micro', { numberOfOutputs: 0 }); ctx.createMediaStreamSource(piste).connect(noeud); port?.postMessage({ debut: true });
+          noeud.port.onmessage = ({ data }) => port?.postMessage({ son: data, taux });
+          piste.getTracks()[0].onended = () => { libere(); this.voulu = false; surEtat('arret'); }; this.actif = true; surEtat('ecoute');
+        } catch (e) { libere(); this.voulu = false; surEtat('erreur', e.message); }
+      },
+      stop: async () => { libere(); this.actif = false; },
+    };
+  }
   get possible() { return !!(this.dictee || this.SR); }
-  get moteur() { return this.dictee ? 'dictée Claude' : this.SR ? 'navigateur' : null; }
+  get moteur() { return window.napovoc ? 'hors ligne' : this.dictee ? 'dictée Claude' : this.SR ? 'navigateur' : null; }
   recoit(texte, variantes, final) { if (performance.now() < this.sourd || !texte?.trim()) return; this.surTexte({ texte: texte.trim(), variantes, final }); }
   /** Ignore ce que le micro entend pendant ms millisecondes (voix de l'officier). */
   ignore(ms) { this.sourd = performance.now() + ms; }
